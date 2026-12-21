@@ -14,6 +14,7 @@
     "@prisma/adapter-better-sqlite3": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "croner": "^11.2.0",
+    "picomatch": "^4.0.7",
     "valibot": "^1.6.0",
     "varlock": "^1.26.0"
   },
@@ -21,6 +22,7 @@
     "@biomejs/biome": "^2.6.11",
     "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^26.6.12",
+    "@types/picomatch": "^4.0.3",
     "prisma": "^7.10.1",
     "tsx": "^4.23.16",
     "typescript": "^7.0.2"

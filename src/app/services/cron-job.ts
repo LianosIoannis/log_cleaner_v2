@@ -1,8 +1,7 @@
 import { Cron } from "croner";
 import * as v from "valibot";
 import prisma from "../db/prisma.ts";
-
-const cronJobIdSchema = v.pipe(v.number(), v.integer(), v.minValue(1));
+import { type IdNumber, idNumberSchema } from "../shared/models.ts";
 
 const cronJobExpressionSchema = v.pipe(
 	v.string(),
@@ -29,7 +28,7 @@ const cronJobCreateSchema = v.strictObject({
 });
 
 const cronJobUpdateSchema = v.strictObject({
-	id: cronJobIdSchema,
+	id: idNumberSchema,
 	data: v.strictObject({
 		...cronJobCreateSchema.entries,
 		name: v.exactOptional(cronJobCreateSchema.entries.name),
@@ -55,9 +54,9 @@ async function updateCronJob(input: CronJobUpdateInput) {
 	});
 }
 
-async function deleteCronJob(id: number) {
+async function deleteCronJob(id: IdNumber) {
 	return await prisma.cronJob.delete({
-		where: { id: v.parse(cronJobIdSchema, id) },
+		where: { id: v.parse(idNumberSchema, id) },
 	});
 }
 
