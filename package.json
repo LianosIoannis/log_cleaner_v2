@@ -13,6 +13,7 @@
   "dependencies": {
     "@prisma/adapter-better-sqlite3": "^7.10.1",
     "@prisma/client": "^7.10.1",
+    "croner": "^11.2.0",
     "valibot": "^1.6.0",
     "varlock": "^1.26.0"
   },

@@ -6,7 +6,7 @@ The Prisma schema in [`schema.prisma`](./schema.prisma) defines the configuratio
 
 ### `CronJob`
 
-A scheduled cleanup job. It stores a human-readable name, a `node-cron` expression, a time zone, and whether the job is enabled.
+A scheduled cleanup job. It stores a human-readable name, a Croner expression, a time zone, and whether the job is enabled.
 
 - A job has many `CleanupRule` records.
 - A job has many `CronExecution` records.
@@ -54,7 +54,7 @@ Processed, deleted, skipped, and failed counts can be derived by counting these 
 
 ## Execution flow
 
-1. The scheduler triggers an enabled `CronJob` according to its `node-cron` expression and time zone.
+1. The scheduler triggers an enabled `CronJob` according to its Croner expression and time zone.
 2. The application creates a `CronExecution`, then processes that job's enabled rules in `position` order.
 3. Each rule is recorded as a `RuleExecution`. A rule should occur only once in the cron execution.
 4. The application records a `RuleEvent` for each target with the resulting outcome.
