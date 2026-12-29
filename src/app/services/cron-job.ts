@@ -39,13 +39,13 @@ const cronJobUpdateSchema = v.strictObject({
 type CronJobCreateInput = v.InferInput<typeof cronJobCreateSchema>;
 type CronJobUpdateInput = v.InferInput<typeof cronJobUpdateSchema>;
 
-async function createCronJob(input: CronJobCreateInput) {
+async function createCronJob(input: unknown) {
 	return await prisma.cronJob.create({
 		data: v.parse(cronJobCreateSchema, input),
 	});
 }
 
-async function updateCronJob(input: CronJobUpdateInput) {
+async function updateCronJob(input: unknown) {
 	const { id, data } = v.parse(cronJobUpdateSchema, input);
 
 	return await prisma.cronJob.update({

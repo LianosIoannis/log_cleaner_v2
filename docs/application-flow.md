@@ -1,6 +1,6 @@
 # Application flow
 
-Start the scheduler with `npm start`. It checks enabled jobs immediately and every five minutes. For each job, it runs cleanup once if the latest scheduled time has passed and there is no execution since that time. A manual run or a failed attempt counts as an execution. Restart the scheduler after changing a schedule. The configuration and history interfaces shown here describe the intended operator workflow.
+Run `npm start` to start the [Hono API](web-api.md) and its cleanup worker. The worker checks enabled jobs at startup, every five minutes, and after API changes to a job's configuration. For each job, it runs cleanup once if the latest scheduled time has passed and there is no execution since that time. A manual run or a failed attempt counts as an execution.
 
 ```mermaid
 flowchart TD
@@ -8,10 +8,10 @@ flowchart TD
     configure --> validate[Validate schedule and rule configuration]
     validate -->|valid| persist[Save configuration through Prisma]
     validate -->|invalid| configError[Show validation errors]
-    persist --> sqlite[(SQLite database)]
+    persist --> sqlite[(SQLite database in cleanup worker)]
 
     subgraph runtime[Scheduled cleanup runtime]
-        scheduler[Check enabled jobs at startup<br/>and every five minutes]
+        scheduler[Check enabled jobs at startup,<br/>every five minutes, and after job changes]
         scheduler --> due{Latest scheduled time<br/>has no execution?}
         due -->|Yes, and no check or run in progress| loadRules[Load job and enabled rules<br/>ordered by position]
         loadRules -->|Job enabled| createRun[Create CronExecution<br/>state: RUNNING]
@@ -47,6 +47,8 @@ flowchart TD
 
     sqlite --> history[Read execution history and derive event counts]
     history --> operator
+    sqlite --> sse[Hono streams saved progress over SSE]
+    sse --> operator
 ```
 
 Event totals such as processed, deleted, skipped, and failed targets are derived by counting `RuleEvent` records by outcome. Rule positions are compacted by application logic after rules are deleted or reordered. Deleting records with dependent execution history is prevented by the database's restrictive relations.

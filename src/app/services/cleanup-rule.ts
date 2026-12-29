@@ -83,7 +83,7 @@ async function normalizeCleanupRulePositions(tx: TxClient, cronJobId: number) {
 	}
 }
 
-async function createCleanupRule(data: CleanupRuleCreate) {
+async function createCleanupRule(data: unknown) {
 	const parsedData = v.parse(cleanupRuleCreateSchema, data);
 
 	return await prisma.$transaction(async (tx) => {
@@ -107,7 +107,7 @@ async function createCleanupRule(data: CleanupRuleCreate) {
 	});
 }
 
-async function updateCleanupRule(input: CleanupRuleUpdate) {
+async function updateCleanupRule(input: unknown) {
 	const { id, data } = v.parse(cleanupRuleUpdateSchema, input);
 
 	return prisma.$transaction(async (tx) => {

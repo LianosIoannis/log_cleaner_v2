@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "start": "tsx src/app/main.ts",
+    "start": "tsx src/app/web/server.ts",
     "generate": "prisma generate",
     "migrate": "prisma migrate dev --name init",
     "format": "biome check --write"
@@ -12,9 +12,11 @@
   "keywords": [],
   "type": "module",
   "dependencies": {
+    "@hono/node-server": "^2.2.0",
     "@prisma/adapter-better-sqlite3": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "croner": "^11.2.0",
+    "hono": "^5.0.6",
     "parse-duration": "^2.2.0",
     "picomatch": "^4.0.7",
     "tinyglobby": "^0.2.17",

@@ -52,9 +52,9 @@ The schema declares a unique constraint on `(cronExecutionId, cleanupRuleId)` to
 
 ### Cron scheduler
 
-`startCronScheduler()` loads enabled jobs and uses Croner to calculate each job's latest scheduled time in its configured time zone. It checks immediately and every five minutes. If that time is on or after the job's creation and there is no execution since then, it calls `runCronJob(jobId)` once. Manual runs and failed attempts both count as executions. Each job can have only one check or run in progress in this process.
+`startCronScheduler()` checks enabled jobs at startup, every five minutes, and after job configuration changes through the API. The job runner uses Croner to calculate the latest scheduled time in the job's time zone. If that time is on or after the job's creation and there is no execution since then, it starts the job once. Manual runs and failed attempts both count as executions.
 
-The returned stop function clears the timer and waits for active checks and runs. Restart the process to refresh schedules after configuration changes.
+The scheduler stops its timer and waits for active checks during shutdown. The worker waits for active cleanup runs before closing Prisma.
 
 ### Cron job runner
 
@@ -62,7 +62,8 @@ The runner runs one enabled cron job and coordinates its `CronExecution` lifecyc
 
 **Operations**
 
-- `runCronJob(jobId)`: load the job and its enabled rules ordered by position. If the job is enabled, create a `RUNNING` execution, call `runCleanupRule` for each rule in sequence, and set `finishedAt` and the final state.
+- `startCronJob(jobId)`: load the enabled rules in order and create a `RUNNING` execution unless the job is disabled or already running. Run each rule in sequence, then set `finishedAt` and the final state. The API can return the initial execution while cleanup runs.
+- `runCronJob(jobId)`: start the job and wait for the execution to finish.
 
 A target-level metadata read failure should be recorded as a `READ_FAILED` event, and a deletion failure as a `DELETE_FAILED` event. A run-level failure should mark the `CronExecution` as `FAILED`; successful completion sets it to `COMPLETED`.
 
@@ -124,7 +125,7 @@ Do not persist duplicate count fields; derive these values from events.
 
 ```text
 startCronScheduler()
-  -> runCronJob(jobId)
+  -> startCronJob(jobId)
       -> startCronExecution(jobId)
       -> runCleanupRule(cronExecutionId, rule)
           -> startRuleExecution(cronExecutionId, cleanupRuleId)
@@ -140,12 +141,12 @@ Configuration changes follow a separate path:
 CronJobService / CleanupRuleService
   -> validate input
   -> persist configuration through Prisma
-  -> Restart the scheduler after schedule changes
+  -> Check current schedules in the worker
 ```
 
 ## Implementation notes
 
-- Pass the shared Prisma client into future services/runners that need persistence where practical; the current services import it directly. Keep database access out of filesystem handlers where practical.
+- The cleanup worker owns Prisma access. The API and the scheduler submit whole service transactions or reads to the worker's FIFO database queue. Filesystem cleanup runs outside that queue.
 - Keep target-level errors distinguishable from run-level errors so a failed deletion can be recorded without automatically hiding the outcome of the rest of the run.
 - Use the cleanup rule service for ordering changes so positions are managed consistently.
 - Croner validates expressions and calculates scheduled times. Picomatch validates rule globs, Tinyglobby discovers file and directory targets, and `parse-duration` parses age limits.

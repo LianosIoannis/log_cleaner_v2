@@ -1,58 +1,45 @@
-import { Cron } from "croner";
-import type { CronJob } from "../db/generated/prisma/browser.ts";
 import prisma from "../db/prisma.ts";
-import { runCronJob } from "../runners/cron-job-runner.ts";
+import { queueDatabase } from "../db/queue.ts";
+import { startCronJob } from "../runners/cron-job-runner.ts";
 
 const CHECK_INTERVAL_MS = 5 * 60_000;
 
-async function runJobIfDue(job: CronJob, schedule: Cron) {
-	const [previousSlot] = schedule.previousRuns(1);
-	if (!previousSlot || previousSlot < job.createdAt) return;
-
-	const execution = await prisma.cronExecution.findFirst({
-		where: {
-			cronJobId: job.id,
-			startedAt: { gte: previousSlot },
-		},
-		select: { id: true },
-	});
-
-	if (!execution) {
-		await runCronJob(job.id);
-	}
-}
-
-/** Checks for due jobs at startup and every five minutes. The stop function waits for active jobs. */
+/** Checks the latest schedules at startup, after configuration changes, and every five minutes. */
 async function startCronScheduler() {
-	const jobs = await prisma.cronJob.findMany({ where: { enabled: true } });
-	const schedules = jobs.map((job) => ({
-		job,
-		schedule: new Cron(job.expression, { timezone: job.timeZone }),
-	}));
-	const activeRuns = new Map<number, Promise<void>>();
+	let stopped = false;
+	const checks = new Set<Promise<void>>();
 
-	function checkJobs() {
-		for (const { job, schedule } of schedules) {
-			if (activeRuns.has(job.id)) continue;
+	async function checkJobs() {
+		const jobs = await queueDatabase(() => prisma.cronJob.findMany({ where: { enabled: true }, select: { id: true } }));
+		if (stopped) return;
 
-			const run = runJobIfDue(job, schedule)
-				.catch((error) => {
-					console.error(`Cron job ${job.id} (${job.name}) failed:`, error);
-				})
-				.finally(() => {
-					activeRuns.delete(job.id);
-				});
-
-			activeRuns.set(job.id, run);
-		}
+		await Promise.all(
+			jobs.map(({ id }) =>
+				startCronJob(id, true).catch((error) => console.error(`Could not check cron job ${id}:`, error)),
+			),
+		);
 	}
 
-	checkJobs();
-	const timer = setInterval(checkJobs, CHECK_INTERVAL_MS);
+	function checkNow() {
+		if (stopped) return;
+		const check = checkJobs()
+			.catch((error) => console.error("Could not check cron jobs:", error))
+			.finally(() => {
+				checks.delete(check);
+			});
+		checks.add(check);
+	}
 
-	return async function stopCronScheduler() {
-		clearInterval(timer);
-		await Promise.allSettled(activeRuns.values());
+	await checkJobs();
+	const timer = setInterval(checkNow, CHECK_INTERVAL_MS);
+
+	return {
+		checkNow,
+		async stop() {
+			stopped = true;
+			clearInterval(timer);
+			await Promise.allSettled(checks);
+		},
 	};
 }
 
