@@ -1,0 +1,22 @@
+<a href="#main" class="skip" (click)="$event.preventDefault(); main.focus()">Skip to content</a>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+      <strong>Log Cleaner</strong>
+    </div>
+    <nav aria-label="Main navigation">
+      <a routerLink="/jobs" routerLinkActive="active">Jobs</a>
+    </nav>
+  </aside>
+  <div class="workspace">
+    <header class="topbar">
+      <span role="status" class="connection" [class.online]="live.connection() === 'Live'">{{
+        live.connection()
+      }}</span>
+    </header>
+    <main #main id="main" class="content" tabindex="-1">
+      <router-outlet />
+    </main>
+  </div>
+</div>
