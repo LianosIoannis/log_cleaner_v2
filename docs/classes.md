@@ -50,39 +50,31 @@ The rule execution service manages execution records; it does not match targets 
 
 The schema declares a unique constraint on `(cronExecutionId, cleanupRuleId)` to enforce one execution per rule and cron execution at the database level.
 
-### `CronScheduler`
+### Cron scheduler
 
 Owns the in-memory Croner schedules for enabled jobs.
 
-**Operations**
+`startCronScheduler()` loads enabled jobs and registers their expressions and time zones with Croner. Each schedule calls `runCronJob(jobId)` and skips ticks while its previous run is active. The returned stop function stops the timers and waits for active runs. Restart the process to refresh schedules after configuration changes.
 
-- `start()`: load enabled jobs and register their schedules.
-- `reload()`: refresh schedules after job configuration changes.
-- `stop()`: stop and clear registered schedules.
-- `register(job)`: schedule one job using its expression and time zone.
+### Cron job runner
 
-When a schedule fires, it asks `CronJobRunner` to execute that job. The scheduler should avoid registering duplicate schedules for the same job.
-
-### `CronJobRunner`
-
-The proposed runner will run one cron job and coordinate its `CronExecution` lifecycle using the cron execution service.
+The runner runs one enabled cron job and coordinates its `CronExecution` lifecycle using the cron execution service.
 
 **Operations**
 
-- `run(jobId)`: create a `RUNNING` execution, load enabled rules ordered by position, run each rule once in sequence, and set `finishedAt` and the final state.
-- `runRule(rule, cronExecution)`: delegate a rule to `CleanupRuleRunner`.
+- `runCronJob(jobId)`: load the job and its enabled rules ordered by position. If the job is enabled, create a `RUNNING` execution, call `runCleanupRule` for each rule in sequence, and set `finishedAt` and the final state.
 
 A target-level metadata read failure should be recorded as a `READ_FAILED` event, and a deletion failure as a `DELETE_FAILED` event. A run-level failure should mark the `CronExecution` as `FAILED`; successful completion sets it to `COMPLETED`.
 
-### `CleanupRuleRunner`
+### Cleanup rule runner
 
-The proposed runner will execute one rule within a cron execution and coordinate its `RuleExecution` timestamps using the rule execution service.
+The runner executes one rule within a cron execution and coordinates its `RuleExecution` timestamps using the rule execution service.
 
 **Operations**
 
-- `run(rule, cronExecution)`: create a `RuleExecution`, delegate discovery and cleanup according to rule type, persist the resulting events, and set `finishedAt`.
+- `runCleanupRule(cronExecutionId, rule)`: create a `RuleExecution`, delegate discovery and cleanup according to rule type, persist the resulting events, and set `finishedAt`.
 
-The runner should record a `RuleEvent` for each target with an outcome of `DELETED`, `SKIPPED`, `READ_FAILED`, or `DELETE_FAILED`. It should not add a separate state to `RuleExecution`.
+The runner records a `RuleEvent` for each target with an outcome of `DELETED`, `SKIPPED`, `READ_FAILED`, or `DELETE_FAILED`. An invalid directory configuration produces a warning in the process logs and the job continues with the next rule.
 
 ### `FileCleanupHandler`
 
@@ -131,10 +123,10 @@ Do not persist duplicate count fields; derive these values from events.
 ## Typical runtime call flow
 
 ```text
-CronScheduler
-  -> CronJobRunner.run(jobId)
+startCronScheduler()
+  -> runCronJob(jobId)
       -> startCronExecution(jobId)
-      -> CleanupRuleRunner.run(rule, cronExecution)
+      -> runCleanupRule(cronExecutionId, rule)
           -> startRuleExecution(cronExecutionId, cleanupRuleId)
           -> cleanupFiles(rule) or directory cleanup handler
           -> persist each RuleEvent
@@ -148,7 +140,7 @@ Configuration changes follow a separate path:
 CronJobService / CleanupRuleService
   -> validate input
   -> persist configuration through Prisma
-  -> CronScheduler.reload() when schedules may have changed
+  -> Restart the scheduler after schedule changes
 ```
 
 ## Implementation notes
@@ -156,4 +148,4 @@ CronJobService / CleanupRuleService
 - Pass the shared Prisma client into future services/runners that need persistence where practical; the current services import it directly. Keep database access out of filesystem handlers where practical.
 - Keep target-level errors distinguishable from run-level errors so a failed deletion can be recorded without automatically hiding the outcome of the rest of the run.
 - Use the cleanup rule service for ordering changes so positions are managed consistently.
-- Croner is installed and used to validate expressions; scheduling is not implemented yet. Picomatch validates rule globs, Tinyglobby discovers file and directory targets, and `parse-duration` parses age limits. The runners are not implemented yet.
+- Croner validates expressions and schedules enabled jobs at startup. Picomatch validates rule globs, Tinyglobby discovers file and directory targets, and `parse-duration` parses age limits.

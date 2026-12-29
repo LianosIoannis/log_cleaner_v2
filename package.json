@@ -4,6 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
+    "start": "tsx src/app/main.ts",
     "generate": "prisma generate",
     "migrate": "prisma migrate dev --name init",
     "format": "biome check --write"

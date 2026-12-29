@@ -1,6 +1,6 @@
 # Application flow
 
-This diagram describes the intended high-level flow for the log-cleaner application. The file and directory cleanup handlers are implemented; the scheduler, runners, and configuration interface are not implemented yet.
+Start the scheduler with `npm start`. It loads enabled jobs at startup and runs their enabled rules in order. Restart it after changing a schedule. The configuration and history interfaces shown here describe the intended operator workflow.
 
 ```mermaid
 flowchart TD
@@ -13,14 +13,17 @@ flowchart TD
     subgraph runtime[Scheduled cleanup runtime]
         scheduler[Register enabled jobs with Croner]
         scheduler --> due{Job is due}
-        due --> createRun[Create CronExecution<br/>state: RUNNING]
-        createRun --> loadRules[Load enabled rules<br/>ordered by position]
-        loadRules --> nextRule{Another rule?}
+        due -->|No run in progress| loadRules[Load job and enabled rules<br/>ordered by position]
+        loadRules -->|Job enabled| createRun[Create CronExecution<br/>state: RUNNING]
+        createRun --> nextRule{Another rule?}
         nextRule -->|yes| createRuleRun[Create RuleExecution]
         createRuleRun --> ruleType{Rule type}
         ruleType -->|FILE| fileMatch[Discover matched files]
         fileMatch --> filePolicy[Delete if size exceeds maxSizeMb<br/>or modification age exceeds maxAgeExpression]
-        ruleType -->|DIRECTORY| directoryMatch[Discover matched directories]
+        ruleType -->|DIRECTORY| directoryConfig{Directory rule configured?}
+        directoryConfig -->|yes| directoryMatch[Discover matched directories]
+        directoryConfig -->|no| warn[Log a warning and skip the rule]
+        warn --> finishRule
         directoryMatch --> directorySize{Directory size exceeds maxSizeMb?}
         directorySize -->|yes| directoryAction{Directory action}
         directorySize -->|no: SKIPPED| recordEvent
@@ -32,12 +35,11 @@ flowchart TD
         processTargets --> recordEvent[Record RuleEvent per target<br/>DELETED, SKIPPED, READ_FAILED, or DELETE_FAILED]
         recordEvent --> finishRule[Finish RuleExecution]
         finishRule --> nextRule
-        nextRule -->|no| completeRun[Set finishedAt and final CronExecution state]
-        createRun -->|run-level failure| failRun[Set finishedAt and state: FAILED]
+        nextRule -->|no| completeRun[Set finishedAt and state: COMPLETED]
+        createRuleRun -->|Rule throws| failRun[Set finishedAt and state: FAILED]
     end
 
     sqlite --> scheduler
-    persist --> scheduler
     recordEvent --> sqlite
     finishRule --> sqlite
     completeRun --> sqlite
