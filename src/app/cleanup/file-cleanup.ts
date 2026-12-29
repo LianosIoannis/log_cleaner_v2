@@ -2,7 +2,9 @@ import { lstat, unlink } from "node:fs/promises";
 import { normalize, parse } from "node:path";
 import parseDuration from "parse-duration";
 import { glob } from "tinyglobby";
+import * as v from "valibot";
 import { type CleanupRule, EventOutcome } from "../db/generated/prisma/browser.ts";
+import { globPatternSchema } from "../shared/glob-pattern.ts";
 
 type FileCleanupResult = {
 	targetPath: string;
@@ -25,7 +27,7 @@ async function cleanupFiles(rule: CleanupRule): Promise<FileCleanupResult[]> {
 
 	const maxSizeMb = rule.maxSizeMb || 0;
 	const maxAgeMs = parseDuration(rule.maxAgeExpression || "") || 0;
-	const pattern = rule.pattern;
+	const pattern = v.parse(globPatternSchema, rule.pattern);
 
 	const paths = await glob(pattern, {
 		absolute: true,
