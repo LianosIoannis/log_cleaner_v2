@@ -1,6 +1,6 @@
 # Application flow
 
-Start the scheduler with `npm start`. It loads enabled jobs at startup and runs their enabled rules in order. Restart it after changing a schedule. The configuration and history interfaces shown here describe the intended operator workflow.
+Start the scheduler with `npm start`. It checks enabled jobs immediately and every five minutes. For each job, it runs cleanup once if the latest scheduled time has passed and there is no execution since that time. A manual run or a failed attempt counts as an execution. Restart the scheduler after changing a schedule. The configuration and history interfaces shown here describe the intended operator workflow.
 
 ```mermaid
 flowchart TD
@@ -11,9 +11,9 @@ flowchart TD
     persist --> sqlite[(SQLite database)]
 
     subgraph runtime[Scheduled cleanup runtime]
-        scheduler[Register enabled jobs with Croner]
-        scheduler --> due{Job is due}
-        due -->|No run in progress| loadRules[Load job and enabled rules<br/>ordered by position]
+        scheduler[Check enabled jobs at startup<br/>and every five minutes]
+        scheduler --> due{Latest scheduled time<br/>has no execution?}
+        due -->|Yes, and no check or run in progress| loadRules[Load job and enabled rules<br/>ordered by position]
         loadRules -->|Job enabled| createRun[Create CronExecution<br/>state: RUNNING]
         createRun --> nextRule{Another rule?}
         nextRule -->|yes| createRuleRun[Create RuleExecution]

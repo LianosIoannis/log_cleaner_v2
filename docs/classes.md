@@ -52,9 +52,9 @@ The schema declares a unique constraint on `(cronExecutionId, cleanupRuleId)` to
 
 ### Cron scheduler
 
-Owns the in-memory Croner schedules for enabled jobs.
+`startCronScheduler()` loads enabled jobs and uses Croner to calculate each job's latest scheduled time in its configured time zone. It checks immediately and every five minutes. If that time is on or after the job's creation and there is no execution since then, it calls `runCronJob(jobId)` once. Manual runs and failed attempts both count as executions. Each job can have only one check or run in progress in this process.
 
-`startCronScheduler()` loads enabled jobs and registers their expressions and time zones with Croner. Each schedule calls `runCronJob(jobId)` and skips ticks while its previous run is active. The returned stop function stops the timers and waits for active runs. Restart the process to refresh schedules after configuration changes.
+The returned stop function clears the timer and waits for active checks and runs. Restart the process to refresh schedules after configuration changes.
 
 ### Cron job runner
 
@@ -148,4 +148,4 @@ CronJobService / CleanupRuleService
 - Pass the shared Prisma client into future services/runners that need persistence where practical; the current services import it directly. Keep database access out of filesystem handlers where practical.
 - Keep target-level errors distinguishable from run-level errors so a failed deletion can be recorded without automatically hiding the outcome of the rest of the run.
 - Use the cleanup rule service for ordering changes so positions are managed consistently.
-- Croner validates expressions and schedules enabled jobs at startup. Picomatch validates rule globs, Tinyglobby discovers file and directory targets, and `parse-duration` parses age limits.
+- Croner validates expressions and calculates scheduled times. Picomatch validates rule globs, Tinyglobby discovers file and directory targets, and `parse-duration` parses age limits.
