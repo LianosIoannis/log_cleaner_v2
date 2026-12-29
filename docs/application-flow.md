@@ -19,7 +19,7 @@ flowchart TD
         nextRule -->|yes| createRuleRun[Create RuleExecution]
         createRuleRun --> ruleType{Rule type}
         ruleType -->|FILE| fileMatch[Discover matched files]
-        fileMatch --> filePolicy[Delete if size exceeds maxSizeMb<br/>or creation age exceeds maxAgeExpression]
+        fileMatch --> filePolicy[Delete if size exceeds maxSizeMb<br/>or modification age exceeds maxAgeExpression]
         ruleType -->|DIRECTORY| directoryMatch[Discover matched directories]
         directoryMatch --> directorySize{Directory size exceeds maxSizeMb?}
         directorySize -->|yes| directoryAction{Directory action}
@@ -29,7 +29,7 @@ flowchart TD
         filePolicy --> processTargets[Process matched targets]
         emptyDir --> processTargets
         trimDir --> processTargets
-        processTargets --> recordEvent[Record RuleEvent per target<br/>DELETED, SKIPPED, or DELETE_FAILED]
+        processTargets --> recordEvent[Record RuleEvent per target<br/>DELETED, SKIPPED, READ_FAILED, or DELETE_FAILED]
         recordEvent --> finishRule[Finish RuleExecution]
         finishRule --> nextRule
         nextRule -->|no| completeRun[Set finishedAt and final CronExecution state]

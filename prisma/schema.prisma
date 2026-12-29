@@ -102,6 +102,7 @@ model RuleExecution {
 enum EventOutcome {
     DELETED
     SKIPPED
+    READ_FAILED
     DELETE_FAILED
 }
 

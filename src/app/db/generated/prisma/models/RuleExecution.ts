@@ -255,6 +255,7 @@ export type RuleExecutionOrderByWithRelationInput = {
 
 export type RuleExecutionWhereUniqueInput = Prisma.AtLeast<{
   id?: number
+  cronExecutionId_cleanupRuleId?: Prisma.RuleExecutionCronExecutionIdCleanupRuleIdCompoundUniqueInput
   AND?: Prisma.RuleExecutionWhereInput | Prisma.RuleExecutionWhereInput[]
   OR?: Prisma.RuleExecutionWhereInput[]
   NOT?: Prisma.RuleExecutionWhereInput | Prisma.RuleExecutionWhereInput[]
@@ -266,7 +267,7 @@ export type RuleExecutionWhereUniqueInput = Prisma.AtLeast<{
   cronExecution?: Prisma.XOR<Prisma.CronExecutionScalarRelationFilter, Prisma.CronExecutionWhereInput>
   cleanupRule?: Prisma.XOR<Prisma.CleanupRuleScalarRelationFilter, Prisma.CleanupRuleWhereInput>
   ruleEvents?: Prisma.RuleEventListRelationFilter
-}, "id">
+}, "id" | "cronExecutionId_cleanupRuleId">
 
 export type RuleExecutionOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
@@ -361,6 +362,11 @@ export type RuleExecutionListRelationFilter = {
 
 export type RuleExecutionOrderByRelationAggregateInput = {
   _count?: Prisma.SortOrder
+}
+
+export type RuleExecutionCronExecutionIdCleanupRuleIdCompoundUniqueInput = {
+  cronExecutionId: number
+  cleanupRuleId: number
 }
 
 export type RuleExecutionCountOrderByAggregateInput = {

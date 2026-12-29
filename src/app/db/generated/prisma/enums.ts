@@ -37,6 +37,7 @@ export type CronExecutionState = (typeof CronExecutionState)[keyof typeof CronEx
 export const EventOutcome = {
   DELETED: 'DELETED',
   SKIPPED: 'SKIPPED',
+  READ_FAILED: 'READ_FAILED',
   DELETE_FAILED: 'DELETE_FAILED'
 } as const
 

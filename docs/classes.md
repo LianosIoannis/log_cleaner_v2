@@ -72,7 +72,7 @@ The proposed runner will run one cron job and coordinate its `CronExecution` lif
 - `run(jobId)`: create a `RUNNING` execution, load enabled rules ordered by position, run each rule once in sequence, and set `finishedAt` and the final state.
 - `runRule(rule, cronExecution)`: delegate a rule to `CleanupRuleRunner`.
 
-A target-level deletion failure should be recorded as a `DELETE_FAILED` event. A run-level failure should mark the `CronExecution` as `FAILED`; successful completion sets it to `COMPLETED`.
+A target-level metadata read failure should be recorded as a `READ_FAILED` event, and a deletion failure as a `DELETE_FAILED` event. A run-level failure should mark the `CronExecution` as `FAILED`; successful completion sets it to `COMPLETED`.
 
 ### `CleanupRuleRunner`
 
@@ -82,7 +82,7 @@ The proposed runner will execute one rule within a cron execution and coordinate
 
 - `run(rule, cronExecution)`: create a `RuleExecution`, delegate discovery and cleanup according to rule type, persist the resulting events, and set `finishedAt`.
 
-The runner should record a `RuleEvent` for each target with an outcome of `DELETED`, `SKIPPED`, or `DELETE_FAILED`. It should not add a separate state to `RuleExecution`.
+The runner should record a `RuleEvent` for each target with an outcome of `DELETED`, `SKIPPED`, `READ_FAILED`, or `DELETE_FAILED`. It should not add a separate state to `RuleExecution`.
 
 ### `FileCleanupHandler`
 
@@ -90,11 +90,13 @@ The file cleanup handler discovers and processes files for an entire file rule.
 
 **Operations**
 
-- `cleanupFiles(rule)`: discover targets using Tinyglobby, process them one at a time, and yield each outcome and optional reason for the runner to record.
+- `cleanupFiles(rule)`: discover targets using Tinyglobby, process them one at a time, and return an array of outcomes and optional reasons for the runner to record.
 
-The handler uses creation time for age, and `maxSizeMb` is measured in units of 1,048,576 bytes. A file qualifies for deletion if its size exceeds `maxSizeMb` or its age exceeds the duration parsed from `maxAgeExpression`. When both are configured, either condition is sufficient.
+The handler uses last modification time for age, and `maxSizeMb` is measured in units of 1,048,576 bytes. A file qualifies for deletion if its size exceeds `maxSizeMb` or its age exceeds the duration parsed from `maxAgeExpression`. When both are configured, either condition is sufficient.
 
-Discovery excludes symbolic links and does not traverse symlinked directories, including explicitly named prefixes. Excluded links do not produce events. Discovery or metadata errors are propagated; deletion failures produce `DELETE_FAILED` results. The filesystem may still change between inspection and deletion.
+Discovery uses Tinyglobby with symbolic-link following disabled. An explicitly named symlinked directory prefix can still be traversed, so files inside it can be deleted. Tinyglobby can suppress directory-read errors and return incomplete matches. Metadata read failures produce `READ_FAILED` results; deletion failures produce `DELETE_FAILED` results. The filesystem may still change between inspection and deletion.
+
+Consider an async generator in the future so the runner can record each result as it is produced rather than waiting for the whole rule.
 
 ### `DirectoryCleanupHandler`
 

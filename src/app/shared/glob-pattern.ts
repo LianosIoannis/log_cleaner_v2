@@ -1,3 +1,4 @@
+import { isAbsolute } from "node:path";
 import picomatch from "picomatch";
 import * as v from "valibot";
 
@@ -14,6 +15,7 @@ const globPatternSchema = v.pipe(
 			return false;
 		}
 	}, "Invalid glob pattern"),
+	v.check(isAbsolute, "Pattern must be an absolute path"),
 );
 
 export { globPatternSchema };
