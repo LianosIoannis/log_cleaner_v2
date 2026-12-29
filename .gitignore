@@ -82,6 +82,8 @@ out
 # Nuxt.js build / generate output
 .nuxt
 dist
+/.prod/
+/.prod-stage-*/
 .output
 
 # Gatsby files

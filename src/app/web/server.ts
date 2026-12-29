@@ -1,8 +1,9 @@
 import { serve } from "@hono/node-server";
+import { serveStatic } from "@hono/node-server/serve-static";
 import { createApi } from "./routes.ts";
 import { startWorker } from "./worker-client.ts";
 
-const { PORT, WEB_ORIGIN } = process.env;
+const { PORT, WEB_ORIGIN, CLIENT_DIR } = process.env;
 const port = Number(PORT ?? 3000);
 if (!Number.isInteger(port) || port < 0 || port > 65_535) throw new Error("PORT must be an integer from 0 to 65535.");
 
@@ -30,8 +31,24 @@ try {
 	await worker.ready;
 	if (!stopping) {
 		const app = createApi(worker, WEB_ORIGIN);
+		if (CLIENT_DIR) {
+			const assets = serveStatic({ root: CLIENT_DIR });
+			const index = serveStatic({ root: CLIENT_DIR, path: "index.html" });
+			app.use("*", (c, next) => {
+				const path = c.req.path;
+				if (path === "/api" || path.startsWith("/api/")) return next();
+				return assets(c, next);
+			});
+			app.get("*", (c, next) => {
+				const path = c.req.path;
+				if (path === "/api" || path.startsWith("/api/") || !c.req.header("accept")?.includes("text/html")) {
+					return next();
+				}
+				return index(c, next);
+			});
+		}
 		server = serve({ fetch: app.fetch, hostname: "127.0.0.1", port }, ({ address, port: listeningPort }) => {
-			console.log(`Log cleaner API listening at http://${address}:${listeningPort}/api`);
+			console.log(`Log Cleaner listening at http://${address}:${listeningPort}${CLIENT_DIR ? "/" : "/api"}`);
 		});
 		server.on("error", (error) => {
 			console.error("Web server failed:", error);

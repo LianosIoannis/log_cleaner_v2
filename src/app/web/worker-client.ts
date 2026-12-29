@@ -12,7 +12,8 @@ class WorkerRequestError extends Error {
 }
 
 function startWorker() {
-	const child = fork(new URL("../main.ts", import.meta.url));
+	const workerEntry = import.meta.url.endsWith(".ts") ? "../main.ts" : "../main.js";
+	const child = fork(new URL(workerEntry, import.meta.url));
 	const events = new EventEmitter<{ progress: [ProgressEvent] }>();
 	events.setMaxListeners(0);
 	const lifetime = new AbortController();

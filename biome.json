@@ -7,7 +7,7 @@
 	},
 	"files": {
 		"ignoreUnknown": false,
-		"includes": ["src/app/**/*.ts", "tsconfig.json", "!src/app/db/generated"]
+		"includes": ["src/app/**/*.ts", "deploy.js", "tsconfig.json", "tsconfig.build.json", "!src/app/db/generated"]
 	},
 	"formatter": {
 		"enabled": true,

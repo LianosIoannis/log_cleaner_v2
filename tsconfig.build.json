@@ -1,0 +1,9 @@
+{
+	"extends": "./tsconfig.json",
+	"compilerOptions": {
+		"rootDir": "./src/app",
+		"noEmitOnError": true
+	},
+	"include": ["src/app/**/*.ts", "env.d.ts"],
+	"exclude": ["src/app/db/test.ts"]
+}
