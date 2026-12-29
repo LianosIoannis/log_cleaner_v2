@@ -40,7 +40,8 @@ Records one cleanup rule's participation in a cron execution, including its star
 
 - It references both a `CronExecution` and a `CleanupRule`.
 - Composite foreign keys enforce that both belong to the same cron job.
-- A given rule should appear at most once in a cron job execution; enforce this in application logic.
+- The schema declares `(cronExecutionId, cleanupRuleId)` unique, limiting a rule to one execution per cron execution. The database enforces this after the schema change is applied.
+- The rule execution service starts records after checking both references belong to the same job and that the rule has not already started in that run. It finishes an unfinished record by setting `finishedAt`; missing or already-finished records are rejected.
 
 ### `RuleEvent`
 
@@ -58,7 +59,7 @@ Processed, deleted, skipped, and failed counts can be derived by counting these 
 
 1. The scheduler triggers an enabled `CronJob` according to its Croner expression and time zone.
 2. The application creates a `CronExecution`, then processes that job's enabled rules in `position` order.
-3. Each rule is recorded as a `RuleExecution`. A rule should occur only once in the cron execution.
+3. Each rule is recorded as a `RuleExecution`, once per cron execution.
 4. The application records a `RuleEvent` for each target with the resulting outcome.
 5. When the run ends, the application sets the cron execution's `finishedAt` and final `state`.
 

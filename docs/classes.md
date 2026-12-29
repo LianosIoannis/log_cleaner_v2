@@ -39,6 +39,17 @@ The cron execution service manages execution records; it does not run cleanup ru
 - `startCronExecution(cronJobId)`: validate the job ID and create a `RUNNING` execution.
 - `finishCronExecution(id, state)`: set `finishedAt` and transition a running execution to `COMPLETED` or `FAILED`. A missing or already-finished execution is rejected.
 
+### Rule execution service
+
+The rule execution service manages execution records; it does not match targets or run cleanup rules.
+
+**Operations**
+
+- `startRuleExecution(cronExecutionId, cleanupRuleId)`: validate the IDs, verify the rule and cron execution belong to the same job, and create a rule execution. It rejects a rule already started in that cron execution.
+- `finishRuleExecution(id)`: set `finishedAt` on an unfinished rule execution. A missing or already-finished execution is rejected.
+
+The schema declares a unique constraint on `(cronExecutionId, cleanupRuleId)` to enforce one execution per rule and cron execution at the database level.
+
 ### `CronScheduler`
 
 Owns the in-memory Croner schedules for enabled jobs.
@@ -65,7 +76,7 @@ A target-level deletion failure should be recorded as a `DELETE_FAILED` event. A
 
 ### `CleanupRuleRunner`
 
-Executes one rule within a cron execution and manages its `RuleExecution` timestamps.
+The proposed runner will execute one rule within a cron execution and coordinate its `RuleExecution` timestamps using the rule execution service.
 
 **Operations**
 
@@ -113,8 +124,10 @@ CronScheduler
   -> CronJobRunner.run(jobId)
       -> startCronExecution(jobId)
       -> CleanupRuleRunner.run(rule, cronExecution)
+          -> startRuleExecution(cronExecutionId, cleanupRuleId)
           -> FileCleanupHandler.process(...) or DirectoryCleanupHandler.process(...)
           -> persist RuleEvent records
+          -> finishRuleExecution(id)
       -> finishCronExecution(id, state)
 ```
 

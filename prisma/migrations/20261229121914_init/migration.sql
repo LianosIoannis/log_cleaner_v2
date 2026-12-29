@@ -69,4 +69,7 @@ CREATE UNIQUE INDEX "CleanupRule_id_cronJobId_key" ON "CleanupRule"("id", "cronJ
 CREATE UNIQUE INDEX "CronExecution_id_cronJobId_key" ON "CronExecution"("id", "cronJobId");
 
 -- CreateIndex
+CREATE UNIQUE INDEX "RuleExecution_cronExecutionId_cleanupRuleId_key" ON "RuleExecution"("cronExecutionId", "cleanupRuleId");
+
+-- CreateIndex
 CREATE INDEX "RuleEvent_ruleExecutionId_createdAt_idx" ON "RuleEvent"("ruleExecutionId", "createdAt");

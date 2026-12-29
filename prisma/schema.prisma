@@ -95,6 +95,8 @@ model RuleExecution {
     finishedAt DateTime?
 
     ruleEvents RuleEvent[]
+
+    @@unique([cronExecutionId, cleanupRuleId])
 }
 
 enum EventOutcome {
