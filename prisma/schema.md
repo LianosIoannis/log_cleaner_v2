@@ -32,6 +32,7 @@ One record for each run of a cron job. `startedAt` defaults to the creation time
 
 - A cron execution belongs to one `CronJob`.
 - `(id, cronJobId)` is unique and is used to ensure its rule executions belong to the same job.
+- The cron execution service creates running records and finishes them as `COMPLETED` or `FAILED`, setting `finishedAt`. It rejects attempts to finish a missing or already-finished execution; it does not run cleanup rules.
 
 ### `RuleExecution`
 

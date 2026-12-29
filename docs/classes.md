@@ -2,7 +2,7 @@
 
 This document describes the existing service functions and proposes responsibilities for the remaining application components. The generated Prisma models represent persisted data and should not contain the cleanup or scheduling operations described here.
 
-## Proposed classes
+## Services and proposed components
 
 ### `CronJobService`
 
@@ -30,6 +30,15 @@ The cleanup rule service provides functions to manage rules belonging to a cron 
 
 Create and update validate that rule fields match the rule type. The database requires each position to be unique within its job. Rule deletion is restricted when execution history references the rule, and the database error is returned to the caller.
 
+### Cron execution service
+
+The cron execution service manages execution records; it does not run cleanup rules.
+
+**Operations**
+
+- `startCronExecution(cronJobId)`: validate the job ID and create a `RUNNING` execution.
+- `finishCronExecution(id, state)`: set `finishedAt` and transition a running execution to `COMPLETED` or `FAILED`. A missing or already-finished execution is rejected.
+
 ### `CronScheduler`
 
 Owns the in-memory Croner schedules for enabled jobs.
@@ -45,7 +54,7 @@ When a schedule fires, it asks `CronJobRunner` to execute that job. The schedule
 
 ### `CronJobRunner`
 
-Runs one cron job and manages its `CronExecution` lifecycle.
+The proposed runner will run one cron job and coordinate its `CronExecution` lifecycle using the cron execution service.
 
 **Operations**
 
@@ -102,10 +111,11 @@ Do not persist duplicate count fields; derive these values from events.
 ```text
 CronScheduler
   -> CronJobRunner.run(jobId)
+      -> startCronExecution(jobId)
       -> CleanupRuleRunner.run(rule, cronExecution)
           -> FileCleanupHandler.process(...) or DirectoryCleanupHandler.process(...)
           -> persist RuleEvent records
-      -> finish CronExecution
+      -> finishCronExecution(id, state)
 ```
 
 Configuration changes follow a separate path:
