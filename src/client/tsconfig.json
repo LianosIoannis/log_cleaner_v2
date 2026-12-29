@@ -1,5 +1,3 @@
-/* To learn more about Typescript configuration file: https://www.typescriptlang.org/docs/handbook/tsconfig-json.html. */
-/* To learn more about Angular compiler options: https://angular.dev/reference/configs/angular-compiler-options. */
 {
   "compileOnSave": false,
   "compilerOptions": {
@@ -12,7 +10,14 @@
     "experimentalDecorators": true,
     "importHelpers": true,
     "target": "ES2022",
-    "module": "preserve"
+    "module": "preserve",
+    "paths": {
+      "@ui/button": ["./src/app/ui/button/src/index.ts"],
+      "@ui/utils": ["./src/app/ui/utils/src/index.ts"],
+      "@ui/input": ["./src/app/ui/input/src/index.ts"],
+      "@ui/badge": ["./src/app/ui/badge/src/index.ts"],
+      "@ui/card": ["./src/app/ui/card/src/index.ts"]
+    }
   },
   "angularCompilerOptions": {
     "enableI18nLegacyMessageIdFormat": false,

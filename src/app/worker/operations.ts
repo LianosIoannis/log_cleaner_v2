@@ -1,4 +1,5 @@
 import * as v from "valibot";
+import { CronExecutionState, EventOutcome } from "../db/generated/prisma/browser.ts";
 import { Prisma } from "../db/generated/prisma/client.ts";
 import prisma from "../db/prisma.ts";
 import { queueDatabase } from "../db/queue.ts";
@@ -23,6 +24,11 @@ class OperationError extends Error {
 }
 
 const swapSchema = v.strictObject({ firstRuleId: idNumberSchema, secondRuleId: idNumberSchema });
+const searchSchema = v.pipe(v.string(), v.trim(), v.maxLength(300));
+
+function pageQuery({ page, limit }: Page) {
+	return { skip: (page - 1) * limit, take: limit + 1 };
+}
 
 function pageOf<T>(records: T[], { page, limit }: Page) {
 	return { items: records.slice(0, limit), page, limit, hasMore: records.length > limit };
@@ -68,18 +74,29 @@ async function executeDatabaseCommand(command: Exclude<WorkerCommand, { action: 
 			return { swapped: true };
 		}
 		case "listExecutions": {
-			const { page, limit } = command.pagination;
 			const job = await prisma.cronJob.findUniqueOrThrow({
 				where: { id: command.id },
 				select: {
 					cronExecutions: {
 						orderBy: { id: "desc" },
-						skip: (page - 1) * limit,
-						take: limit + 1,
+						...pageQuery(command.pagination),
 					},
 				},
 			});
 			return pageOf(job.cronExecutions, command.pagination);
+		}
+		case "listRuns": {
+			const { jobId, state, pagination } = command;
+			const results = await prisma.cronExecution.findMany({
+				where: {
+					...(jobId !== undefined && { cronJobId: jobId }),
+					...(state !== undefined && { state: v.parse(v.enum(CronExecutionState), state) }),
+				},
+				include: { cronJob: { select: { id: true, name: true } } },
+				orderBy: { id: "desc" },
+				...pageQuery(pagination),
+			});
+			return pageOf(results, pagination);
 		}
 		case "getExecution":
 			return prisma.cronExecution.findUniqueOrThrow({
@@ -87,18 +104,48 @@ async function executeDatabaseCommand(command: Exclude<WorkerCommand, { action: 
 				include: { ruleExecutions: { orderBy: { id: "asc" }, include: { _count: { select: { ruleEvents: true } } } } },
 			});
 		case "listEvents": {
-			const { page, limit } = command.pagination;
 			const execution = await prisma.ruleExecution.findUniqueOrThrow({
 				where: { id: command.id },
 				select: {
 					ruleEvents: {
 						orderBy: { id: "asc" },
-						skip: (page - 1) * limit,
-						take: limit + 1,
+						...pageQuery(command.pagination),
 					},
 				},
 			});
 			return pageOf(execution.ruleEvents, command.pagination);
+		}
+		case "listLogs": {
+			const { jobId, outcome, pagination } = command;
+			const search = command.search === undefined ? "" : v.parse(searchSchema, command.search);
+			const results = await prisma.ruleEvent.findMany({
+				where: {
+					...(jobId !== undefined && { ruleExecution: { cronJobId: jobId } }),
+					...(outcome !== undefined && { outcome: v.parse(v.enum(EventOutcome), outcome) }),
+					...(search && { OR: [{ targetPath: { contains: search } }, { reason: { contains: search } }] }),
+				},
+				include: {
+					ruleExecution: {
+						select: {
+							cronExecutionId: true,
+							cleanupRule: { select: { name: true } },
+							cronExecution: { select: { cronJob: { select: { id: true, name: true } } } },
+						},
+					},
+				},
+				orderBy: { id: "desc" },
+				...pageQuery(pagination),
+			});
+			const page = pageOf(results, pagination);
+			return {
+				...page,
+				items: page.items.map(({ ruleExecution, ...event }) => ({
+					...event,
+					executionId: ruleExecution.cronExecutionId,
+					job: ruleExecution.cronExecution.cronJob,
+					ruleName: ruleExecution.cleanupRule.name,
+				})),
+			};
 		}
 	}
 }

@@ -1,3 +1,5 @@
+import { HlmButtonImports } from '@ui/button';
+import { HlmInputImports } from '@ui/input';
 import { Component, inject, input, linkedSignal, output, signal } from '@angular/core';
 import { FormField, form, min, pattern, required, validate } from '@angular/forms/signals';
 import { firstValueFrom } from 'rxjs';
@@ -5,12 +7,12 @@ import { CleanerApi, DirectoryAction, Rule, RuleFields, errorMessage } from './a
 
 @Component({
   selector: 'app-rule-form',
-  imports: [FormField],
+  imports: [HlmButtonImports, HlmInputImports, FormField],
   template: `
     <form class="editor" (submit)="save($event)" novalidate>
       <h2>{{ rule() ? 'Edit cleanup rule' : 'New cleanup rule' }}</h2>
       <div class="field-grid">
-        <label>Rule name <input [formField]="fields.name" placeholder="Old logs" /></label>
+        <label>Rule name <input hlmInput [formField]="fields.name" placeholder="Old logs" /></label>
         <label
           >Target type
           <select [formField]="fields.type">
@@ -20,15 +22,20 @@ import { CleanerApi, DirectoryAction, Rule, RuleFields, errorMessage } from './a
         </label>
         <label class="wide"
           >Absolute glob
-          <input class="mono" [formField]="fields.pattern" placeholder="D:/logs/**/*.log" />
+          <input
+            hlmInput
+            class="mono"
+            [formField]="fields.pattern"
+            placeholder="D:/logs/**/*.log"
+          />
           <small>Enter an absolute path or a glob that matches your cleanup targets.</small>
         </label>
         <label
-          >Size limit (MiB) <input type="number" step="any" [formField]="fields.maxSizeMb"
+          >Size limit (MiB) <input hlmInput type="number" step="any" [formField]="fields.maxSizeMb"
         /></label>
         @if (model().type === 'FILE') {
           <label
-            >Maximum age <input [formField]="fields.maxAgeExpression" placeholder="7d"
+            >Maximum age <input hlmInput [formField]="fields.maxAgeExpression" placeholder="7d"
           /></label>
         } @else {
           <label
@@ -54,10 +61,16 @@ import { CleanerApi, DirectoryAction, Rule, RuleFields, errorMessage } from './a
         <p class="notice error" role="alert">{{ error() }}</p>
       }
       <div class="actions">
-        <button class="primary" type="submit" [disabled]="saving()">
+        <button hlmBtn type="submit" [disabled]="saving()">
           {{ saving() ? 'Saving…' : 'Save rule' }}
         </button>
-        <button type="button" class="secondary" (click)="cancelled.emit()" [disabled]="saving()">
+        <button
+          type="button"
+          hlmBtn
+          variant="outline"
+          (click)="cancelled.emit()"
+          [disabled]="saving()"
+        >
           Cancel
         </button>
       </div>

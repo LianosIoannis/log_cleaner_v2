@@ -1,37 +1,54 @@
 import { Component, inject, input, linkedSignal, output, signal } from '@angular/core';
-import { FormField, form, pattern, required } from '@angular/forms/signals';
+import { FormField, form, pattern, required, validate } from '@angular/forms/signals';
+import { HlmButtonImports } from '@ui/button';
+import { HlmInputImports } from '@ui/input';
+import { Cron } from 'croner';
 import { firstValueFrom } from 'rxjs';
 import { CleanerApi, Job, JobFields, errorMessage } from './api';
+import { CronSchedule, DEFAULT_CRON } from './cron-schedule';
 
 @Component({
   selector: 'app-job-form',
-  imports: [FormField],
+  imports: [CronSchedule, FormField, HlmButtonImports, HlmInputImports],
   template: `
-    <form class="editor" (submit)="save($event)" novalidate>
-      <h2>{{ job() ? 'Edit job' : 'New job' }}</h2>
+    <form class="editor job-editor" (submit)="save($event)" novalidate>
+      <header class="editor-heading">
+        <h2>{{ job() ? 'Edit job' : 'New job' }}</h2>
+      </header>
       <div class="field-grid">
-        <label>Job name <input [formField]="fields.name" placeholder="Application logs" /></label>
-        <label>Time zone <input [formField]="fields.timeZone" placeholder="UTC" /></label>
-        <label
-          >Cron expression
-          <input class="mono" [formField]="fields.expression" placeholder="0 2 * * *" />
-          <small>Example: 0 2 * * * runs daily at 02:00 in the selected time zone.</small>
-        </label>
-        <label class="checkbox"
-          ><input type="checkbox" [formField]="fields.enabled" /> Enabled</label
-        >
+        <label class="editor-label"
+          >Job name <input hlmInput [formField]="fields.name" placeholder="Application logs"
+        /></label>
+        <label class="editor-label"
+          >Time zone
+          <input hlmInput [formField]="fields.timeZone" placeholder="UTC" spellcheck="false"
+        /></label>
       </div>
+      <app-cron-schedule [formField]="fields.expression" [timeZone]="model().timeZone" />
+      <label class="checkbox mt-5"
+        ><input type="checkbox" [formField]="fields.enabled" /> Enable scheduling</label
+      >
       @if (attempted() && fields().invalid()) {
-        <p class="notice error" role="alert">Enter a name, cron expression, and time zone.</p>
+        <div class="notice error mt-4" role="alert">
+          @for (issue of fields().errorSummary(); track $index) {
+            <div>{{ issue.message || 'Check the highlighted field.' }}</div>
+          }
+        </div>
       }
       @if (error()) {
-        <p class="notice error" role="alert">{{ error() }}</p>
+        <p class="notice error mt-4" role="alert">{{ error() }}</p>
       }
-      <div class="actions">
-        <button class="primary" type="submit" [disabled]="saving()">
+      <div class="actions editor-footer">
+        <button hlmBtn type="submit" [disabled]="saving()">
           {{ saving() ? 'Saving…' : 'Save job' }}
         </button>
-        <button type="button" class="secondary" (click)="cancelled.emit()" [disabled]="saving()">
+        <button
+          hlmBtn
+          variant="outline"
+          type="button"
+          (click)="cancelled.emit()"
+          [disabled]="saving()"
+        >
           Cancel
         </button>
       </div>
@@ -47,23 +64,35 @@ export class JobForm {
   readonly saving = signal(false);
   readonly error = signal('');
 
-  private readonly model = linkedSignal<JobFields>(() => {
+  readonly model = linkedSignal<JobFields>(() => {
     const job = this.job();
     return {
       name: job?.name ?? '',
-      expression: job?.expression ?? '',
+      expression: job?.expression ?? DEFAULT_CRON,
       timeZone: job?.timeZone ?? 'UTC',
       enabled: job?.enabled ?? true,
     };
   });
 
   readonly fields = form(this.model, (path) => {
-    required(path.name);
-    pattern(path.name, /\S/);
-    required(path.expression);
-    pattern(path.expression, /\S/);
-    required(path.timeZone);
-    pattern(path.timeZone, /\S/);
+    required(path.name, { message: 'Enter a job name.' });
+    pattern(path.name, /\S/, { message: 'Enter a job name.' });
+    validate(path.expression, ({ value }) => {
+      return Cron.validate(value().trim()).valid
+        ? null
+        : { kind: 'cron', message: 'Enter a valid cron expression or run time.' };
+    });
+    validate(path.timeZone, ({ value }) => {
+      try {
+        new Intl.DateTimeFormat(undefined, { timeZone: value().trim() });
+        return null;
+      } catch {
+        return {
+          kind: 'timeZone',
+          message: 'Enter a valid time zone, such as UTC or Europe/Athens.',
+        };
+      }
+    });
   });
 
   async save(event: Event) {

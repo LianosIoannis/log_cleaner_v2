@@ -1,22 +1,51 @@
+import { HlmButtonImports } from '@ui/button';
+import { HlmBadgeImports } from '@ui/badge';
 import { Component, computed, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import {
+  lucideCalendarClock,
+  lucideCircleCheck,
+  lucideCirclePause,
+  lucideFolderOpen,
+  lucidePlus,
+} from '@ng-icons/lucide';
+import { HlmCard } from '@ui/card';
 import { CleanerApi, errorMessage } from './api';
+import { CronDescription } from './cron-description';
 import { JobForm } from './job-form';
 import { LiveUpdates } from './live-updates';
 import { RunJob } from './run-job';
 
 @Component({
-  imports: [RouterLink, JobForm],
-  providers: [RunJob],
+  imports: [
+    HlmButtonImports,
+    HlmBadgeImports,
+    HlmCard,
+    NgIcon,
+    RouterLink,
+    JobForm,
+    CronDescription,
+  ],
+  providers: [
+    RunJob,
+    provideIcons({
+      lucideCalendarClock,
+      lucideCircleCheck,
+      lucideCirclePause,
+      lucideFolderOpen,
+      lucidePlus,
+    }),
+  ],
   template: `
     <header class="page-header">
       <div>
         <h1>Jobs</h1>
         <p>Manage cleanup schedules and monitor recent activity.</p>
       </div>
-      <button class="primary" type="button" (click)="creating.set(true)" [disabled]="creating()">
-        + New job
+      <button hlmBtn size="lg" type="button" (click)="creating.set(true)" [disabled]="creating()">
+        <ng-icon name="lucidePlus" aria-hidden="true" /> New job
       </button>
     </header>
 
@@ -26,14 +55,19 @@ import { RunJob } from './run-job';
 
     @if (jobs.hasValue()) {
       <div class="summary">
-        <div>
-          <span>Total jobs</span><strong>{{ jobs.value().length }}</strong>
+        <div hlmCard class="summary-card">
+          <span class="summary-icon"
+            ><ng-icon name="lucideCalendarClock" aria-hidden="true"
+          /></span>
+          <strong>{{ jobs.value().length }}</strong><small>Total jobs</small>
         </div>
-        <div>
-          <span>Enabled</span><strong>{{ enabledCount() }}</strong>
+        <div hlmCard class="summary-card">
+          <span class="summary-icon"><ng-icon name="lucideCircleCheck" aria-hidden="true" /></span>
+          <strong>{{ enabledCount() }}</strong><small>Enabled</small>
         </div>
-        <div>
-          <span>Disabled</span><strong>{{ jobs.value().length - enabledCount() }}</strong>
+        <div hlmCard class="summary-card">
+          <span class="summary-icon"><ng-icon name="lucideCirclePause" aria-hidden="true" /></span>
+          <strong>{{ jobs.value().length - enabledCount() }}</strong><small>Disabled</small>
         </div>
       </div>
     }
@@ -47,7 +81,7 @@ import { RunJob } from './run-job';
       @if (jobs.error()) {
         <div class="panel-body">
           <p class="notice error" role="alert">{{ message(jobs.error()) }}</p>
-          <button class="secondary" type="button" (click)="jobs.reload()">Retry</button>
+          <button hlmBtn variant="outline" type="button" (click)="jobs.reload()">Retry</button>
         </div>
       } @else if (jobs.hasValue()) {
         @if (jobs.value().length) {
@@ -68,21 +102,32 @@ import { RunJob } from './run-job';
                       <a class="row-title" [routerLink]="['/jobs', job.id]">{{ job.name }}</a>
                     </td>
                     <td>
-                      <code>{{ job.expression }}</code><small>{{ job.timeZone }}</small>
+                      <span>{{ (job.expression | cronDescription) || job.expression }}</span>
+                      <small
+                        ><code>{{ job.expression }}</code> · {{ job.timeZone }}</small
+                      >
                     </td>
                     <td>
                       @if (live.runningJobs().has(job.id)) {
-                        <span class="badge running">Running</span>
+                        <span hlmBadge variant="ghost" class="badge running">Running</span>
                       } @else if (job.enabled) {
-                        <span class="badge completed">Enabled</span>
+                        <span hlmBadge variant="ghost" class="badge completed">Enabled</span>
                       } @else {
-                        <span class="badge">Disabled</span>
+                        <span hlmBadge variant="ghost" class="badge">Disabled</span>
                       }
                     </td>
                     <td class="table-actions">
-                      <a [routerLink]="['/jobs', job.id, 'executions']">History</a>
+                      <a
+                        hlmBtn
+                        variant="ghost"
+                        size="sm"
+                        [routerLink]="['/jobs', job.id, 'executions']"
+                        >History</a
+                      >
                       <button
-                        class="secondary compact"
+                        hlmBtn
+                        variant="outline"
+                        size="sm"
                         type="button"
                         (click)="run.start(job.id)"
                         [disabled]="
@@ -99,11 +144,13 @@ import { RunJob } from './run-job';
           </div>
         } @else {
           <div class="empty">
+            <span class="empty-icon"><ng-icon name="lucideFolderOpen" aria-hidden="true" /></span>
             <h3>No cleanup jobs yet</h3>
             <p>Create a job to schedule your first cleanup.</p>
             <button
               type="button"
-              class="secondary"
+              hlmBtn
+              variant="outline"
               (click)="creating.set(true)"
               [disabled]="creating()"
             >

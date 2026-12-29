@@ -1,3 +1,5 @@
+import { HlmButtonImports } from '@ui/button';
+import { HlmBadgeImports } from '@ui/badge';
 import { DatePipe, TitleCasePipe } from '@angular/common';
 import {
   Component,
@@ -14,7 +16,7 @@ import { CleanerApi, errorMessage } from './api';
 import { LiveUpdates } from './live-updates';
 
 @Component({
-  imports: [DatePipe, TitleCasePipe, RouterLink],
+  imports: [HlmButtonImports, HlmBadgeImports, DatePipe, TitleCasePipe, RouterLink],
   template: `
     <nav class="crumbs" aria-label="Breadcrumb">
       <a routerLink="/jobs">Jobs</a> <span>/</span>
@@ -33,7 +35,7 @@ import { LiveUpdates } from './live-updates';
       @if (history.error()) {
         <div class="panel-body">
           <p class="notice error" role="alert">{{ message(history.error()) }}</p>
-          <button type="button" class="secondary" (click)="history.reload()">Retry</button>
+          <button type="button" hlmBtn variant="outline" (click)="history.reload()">Retry</button>
         </div>
       } @else if (history.hasValue()) {
         @if (history.value().items.length) {
@@ -56,9 +58,12 @@ import { LiveUpdates } from './live-updates';
                       >
                     </td>
                     <td>
-                      <span [class]="'badge ' + execution.state.toLowerCase()">{{
-                        execution.state | titlecase
-                      }}</span>
+                      <span
+                        hlmBadge
+                        variant="ghost"
+                        [class]="'badge ' + execution.state.toLowerCase()"
+                        >{{ execution.state | titlecase }}</span
+                      >
                     </td>
                     <td>{{ execution.startedAt | date: 'medium' }}</td>
                     <td>
@@ -78,7 +83,9 @@ import { LiveUpdates } from './live-updates';
         <nav class="pagination" aria-label="Execution pages">
           <button
             type="button"
-            class="secondary compact"
+            hlmBtn
+            variant="outline"
+            size="sm"
             (click)="page.update(previous)"
             [disabled]="page() === 1"
           >
@@ -87,7 +94,9 @@ import { LiveUpdates } from './live-updates';
           <span>Page {{ page() }}</span>
           <button
             type="button"
-            class="secondary compact"
+            hlmBtn
+            variant="outline"
+            size="sm"
             (click)="page.update(next)"
             [disabled]="!history.value().hasMore"
           >

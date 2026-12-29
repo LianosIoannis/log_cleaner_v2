@@ -1,3 +1,5 @@
+import { HlmButtonImports } from '@ui/button';
+import { HlmBadgeImports } from '@ui/badge';
 import { DatePipe, TitleCasePipe } from '@angular/common';
 import {
   Component,
@@ -11,14 +13,15 @@ import {
 } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { CleanerApi, RuleEvent, errorMessage } from './api';
+import { CleanerApi, errorMessage } from './api';
 import { LiveUpdates } from './live-updates';
+import { outcomeClass, outcomeLabels } from './log-outcome';
 
 @Component({
-  imports: [RouterLink, DatePipe, TitleCasePipe],
+  imports: [HlmButtonImports, HlmBadgeImports, RouterLink, DatePipe, TitleCasePipe],
   template: `
     <nav class="crumbs" aria-label="Breadcrumb">
-      <a routerLink="/jobs">Jobs</a>
+      <a routerLink="/runs">Runs</a>
       @if (execution.hasValue()) {
         <span>/</span>
         <a [routerLink]="['/jobs', execution.value().cronJobId, 'executions']">Execution history</a>
@@ -30,14 +33,14 @@ import { LiveUpdates } from './live-updates';
         <p>Rule results and saved target activity</p>
       </div>
       @if (execution.hasValue()) {
-        <span [class]="'badge ' + execution.value().state.toLowerCase()">{{
+        <span hlmBadge variant="ghost" [class]="'badge ' + execution.value().state.toLowerCase()">{{
           execution.value().state | titlecase
         }}</span>
       }
     </header>
     @if (execution.error()) {
       <p class="notice error" role="alert">{{ message(execution.error()) }}</p>
-      <button class="secondary" type="button" (click)="execution.reload()">Retry</button>
+      <button hlmBtn variant="outline" type="button" (click)="execution.reload()">Retry</button>
     } @else if (execution.hasValue()) {
       @let run = execution.value();
       <section class="panel">
@@ -86,7 +89,9 @@ import { LiveUpdates } from './live-updates';
               @if (events.error()) {
                 <div class="panel-body">
                   <p class="notice error" role="alert">{{ message(events.error()) }}</p>
-                  <button class="secondary" type="button" (click)="events.reload()">Retry</button>
+                  <button hlmBtn variant="outline" type="button" (click)="events.reload()">
+                    Retry
+                  </button>
                 </div>
               } @else if (events.hasValue()) {
                 @if (events.value().items.length) {
@@ -106,9 +111,12 @@ import { LiveUpdates } from './live-updates';
                               <code class="path">{{ event.targetPath }}</code>
                             </td>
                             <td>
-                              <span [class]="'badge ' + outcomeClass(event.outcome)">{{
-                                outcomes[event.outcome]
-                              }}</span>
+                              <span
+                                hlmBadge
+                                variant="ghost"
+                                [class]="'badge ' + outcomeClass(event.outcome)"
+                                >{{ outcomes[event.outcome] }}</span
+                              >
                             </td>
                             <td>{{ event.reason || '—' }}</td>
                           </tr>
@@ -125,7 +133,9 @@ import { LiveUpdates } from './live-updates';
                 <nav class="pagination" aria-label="Target result pages">
                   <button
                     type="button"
-                    class="secondary compact"
+                    hlmBtn
+                    variant="outline"
+                    size="sm"
                     (click)="page.update(previous)"
                     [disabled]="page() === 1"
                   >
@@ -134,7 +144,9 @@ import { LiveUpdates } from './live-updates';
                   <span>Page {{ page() }}</span>
                   <button
                     type="button"
-                    class="secondary compact"
+                    hlmBtn
+                    variant="outline"
+                    size="sm"
                     (click)="page.update(next)"
                     [disabled]="!events.value().hasMore"
                   >
@@ -190,12 +202,8 @@ export class ExecutionPage {
   readonly message = errorMessage;
   readonly previous = (page: number) => page - 1;
   readonly next = (page: number) => page + 1;
-  readonly outcomes: Record<RuleEvent['outcome'], string> = {
-    DELETED: 'Deleted',
-    SKIPPED: 'Skipped',
-    READ_FAILED: 'Read failed',
-    DELETE_FAILED: 'Delete failed',
-  };
+  readonly outcomes = outcomeLabels;
+  readonly outcomeClass = outcomeClass;
 
   constructor() {
     effect(() => {
@@ -205,11 +213,5 @@ export class ExecutionPage {
         this.events.reload();
       });
     });
-  }
-
-  outcomeClass(outcome: RuleEvent['outcome']) {
-    if (outcome === 'DELETED') return 'completed';
-    if (outcome === 'SKIPPED') return '';
-    return 'failed';
   }
 }

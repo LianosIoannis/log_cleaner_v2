@@ -1,15 +1,17 @@
+import { HlmButtonImports } from '@ui/button';
 import { Component, inject, input, numberAttribute, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom, Observable } from 'rxjs';
-import { CleanerApi, Rule, errorMessage } from './api';
+import { CleanerApi, Job, Rule, errorMessage } from './api';
+import { CronDescription } from './cron-description';
 import { JobForm } from './job-form';
 import { LiveUpdates } from './live-updates';
 import { RuleForm } from './rule-form';
 import { RunJob } from './run-job';
 
 @Component({
-  imports: [RouterLink, JobForm, RuleForm],
+  imports: [HlmButtonImports, RouterLink, JobForm, RuleForm, CronDescription],
   providers: [RunJob],
   template: `
     <nav class="crumbs" aria-label="Breadcrumb">
@@ -17,7 +19,7 @@ import { RunJob } from './run-job';
     </nav>
     @if (job.error()) {
       <p class="notice error" role="alert">{{ message(job.error()) }}</p>
-      <button class="secondary" type="button" (click)="job.reload()">Retry</button>
+      <button hlmBtn variant="outline" type="button" (click)="job.reload()">Retry</button>
     } @else if (job.hasValue()) {
       @let current = job.value();
       <header class="page-header">
@@ -29,9 +31,9 @@ import { RunJob } from './run-job';
           </p>
         </div>
         <div class="actions">
-          <a class="secondary button" [routerLink]="['/jobs', jobId(), 'executions']">History</a>
+          <a hlmBtn variant="outline" [routerLink]="['/jobs', jobId(), 'executions']">History</a>
           <button
-            class="primary"
+            hlmBtn
             type="button"
             (click)="run.start(jobId())"
             [disabled]="
@@ -50,14 +52,20 @@ import { RunJob } from './run-job';
         <p class="notice error" role="alert">{{ error() }}</p>
       }
       @if (editingJob()) {
-        <app-job-form [job]="current" (cancelled)="editingJob.set(false)" (saved)="jobSaved()" />
+        <app-job-form
+          [job]="current"
+          (cancelled)="editingJob.set(false)"
+          (saved)="jobSaved($event)"
+        />
       } @else {
         <section class="panel">
           <header class="panel-header">
             <h2>Schedule</h2>
             <div class="actions">
               <button
-                class="secondary compact"
+                hlmBtn
+                variant="outline"
+                size="sm"
                 type="button"
                 (click)="editingJob.set(true)"
                 [disabled]="busy()"
@@ -65,7 +73,9 @@ import { RunJob } from './run-job';
                 Edit job
               </button>
               <button
-                class="danger compact"
+                hlmBtn
+                variant="destructive"
+                size="sm"
                 type="button"
                 (click)="deleteJob(current.name)"
                 [disabled]="busy()"
@@ -76,9 +86,9 @@ import { RunJob } from './run-job';
           </header>
           <dl class="facts">
             <div>
-              <dt>Cron expression</dt>
+              <dt>Schedule</dt>
               <dd>
-                <code>{{ current.expression }}</code>
+                {{ (current.expression | cronDescription) || current.expression }}
               </dd>
             </div>
             <div>
@@ -97,7 +107,9 @@ import { RunJob } from './run-job';
         <header class="panel-header">
           <h2>Cleanup rules</h2>
           <button
-            class="secondary compact"
+            hlmBtn
+            variant="outline"
+            size="sm"
             type="button"
             (click)="ruleEditor.set('new')"
             [disabled]="ruleEditor() !== null || busy()"
@@ -116,7 +128,7 @@ import { RunJob } from './run-job';
         @if (rules.error()) {
           <div class="panel-body">
             <p class="notice error" role="alert">{{ message(rules.error()) }}</p>
-            <button class="secondary" type="button" (click)="rules.reload()">Retry</button>
+            <button hlmBtn variant="outline" type="button" (click)="rules.reload()">Retry</button>
           </div>
         } @else if (rules.hasValue()) {
           @if (rules.value().length) {
@@ -159,7 +171,9 @@ import { RunJob } from './run-job';
                       </td>
                       <td class="table-actions">
                         <button
-                          class="secondary compact"
+                          hlmBtn
+                          variant="outline"
+                          size="sm"
                           type="button"
                           (click)="move(index, -1)"
                           [attr.aria-label]="'Move ' + rule.name + ' up'"
@@ -168,7 +182,9 @@ import { RunJob } from './run-job';
                           ↑
                         </button>
                         <button
-                          class="secondary compact"
+                          hlmBtn
+                          variant="outline"
+                          size="sm"
                           type="button"
                           (click)="move(index, 1)"
                           [attr.aria-label]="'Move ' + rule.name + ' down'"
@@ -179,7 +195,9 @@ import { RunJob } from './run-job';
                           ↓
                         </button>
                         <button
-                          class="secondary compact"
+                          hlmBtn
+                          variant="outline"
+                          size="sm"
                           type="button"
                           (click)="ruleEditor.set(rule)"
                           [disabled]="busy() || ruleEditor() !== null"
@@ -187,7 +205,9 @@ import { RunJob } from './run-job';
                           Edit
                         </button>
                         <button
-                          class="danger compact"
+                          hlmBtn
+                          variant="destructive"
+                          size="sm"
                           type="button"
                           (click)="deleteRule(rule)"
                           [disabled]="busy() || ruleEditor() !== null"
@@ -240,9 +260,9 @@ export class JobPage {
     return rule === 'new' ? null : rule;
   }
 
-  jobSaved() {
+  jobSaved(savedJob: Job) {
+    this.job.set(savedJob);
     this.editingJob.set(false);
-    this.job.reload();
   }
 
   ruleSaved() {

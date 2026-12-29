@@ -14,11 +14,15 @@ describe('App', () => {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
     const root: HTMLElement = fixture.nativeElement;
-    expect(root.querySelector('nav a')?.textContent?.trim()).toBe('Jobs');
+    expect([...root.querySelectorAll('nav a')].map((link) => link.textContent?.trim())).toEqual([
+      'Jobs',
+      'Runs',
+      'Logs',
+    ]);
     expect(root.querySelector('[role="status"]')?.textContent?.trim()).toBe('Connecting');
 
     connection.set('Live');
     await fixture.whenStable();
-    expect(root.querySelector('[role="status"]')?.textContent?.trim()).toBe('Live');
+    expect(root.querySelector('[role="status"]')?.textContent?.trim()).toBe('Live updates');
   });
 });

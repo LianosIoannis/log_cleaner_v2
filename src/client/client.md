@@ -6,6 +6,8 @@ The standalone client in `src/client` uses Angular 22 and Signal Forms. Its lock
 
 Use the Angular Router, `HttpClient`, and native `EventSource`. The client communicates with the [existing Hono API](../../docs/web-api.md). Prisma, job scheduling, and filesystem cleanup run in the backend.
 
+Tailwind CSS v4 supplies the theme and layout. The selected Spartan Helm components live in `src/app/ui`, with Spartan Brain installed as a dependency. The angular component generator is only needed when adding new Helm components. [Tailwind with Angular](https://tailwindcss.com/docs/installation/framework-guides/angular) · [Spartan installation](https://spartan.ng/documentation/installation)
+
 ## Run locally
 
 From the repository root, install the backend and client dependencies:
@@ -26,8 +28,10 @@ Run `npm --prefix src/client test -- --watch=false` for the unit tests and `npm 
 | `src/app/app.routes.ts` | Lazy-loaded routes for jobs, job details, run history, and execution details. |
 | `src/app/api.ts` | Typed REST calls and API error messages. |
 | `src/app/job-form.ts` and `src/app/rule-form.ts` | Signal Forms for creating and editing jobs and rules. |
+| `src/app/cron-schedule.ts` | Daily time picker, five-field cron mask, and next-run preview using Croner and the job's time zone. Full expressions remain available for advanced schedules. |
+| `src/app/cron-description.ts` | Plain-English schedules from cronstrue, shown while editing and in job summaries. |
 | `src/app/live-updates.ts` | One SSE connection per tab, shared connection status, and batched refresh signals. |
-| `src/styles.css` | Shared layout, form, table, and status styles. |
+| `src/styles.css` | Tailwind configuration, Spartan theme, and shared layout styles. |
 
 This file and the backend API docs are the handoff for a new Codex conversation. Use the same workspace or a checkout that includes the client files.
 
@@ -37,10 +41,12 @@ This file and the backend API docs are the handoff for a new Codex conversation.
 | --- | --- |
 | `/jobs` | List jobs with their schedule, time zone, and enabled status. Create a job, open its details, or choose **Run now**. |
 | `/jobs/:jobId` | Edit the schedule and enabled state. List rules in execution order and provide add, edit, delete, **Move up**, and **Move down** controls. |
+| `/runs` | Browse executions across jobs. Filter by job or status and open any run. |
+| `/logs` | Browse saved target outcomes across jobs. Filter by job and outcome, search paths or reasons, and open the associated run. |
 | `/jobs/:jobId/executions` | Show paginated run history with status and timestamps. Link each row to its execution details. |
 | `/executions/:executionId` | Show the run status and rule summaries. Open a rule's paginated target results with outcome, path, and reason. Update the view as saved results arrive. |
 
-Use a compact layout with a persistent link to **Jobs**, breadcrumbs on detail screens, and the primary action beside the page title. Show status as text as well as color. Keep tables scannable on desktop and allow target paths to wrap on narrow screens. Include loading, empty, and error states. Confirm deletions and explain when saved history prevents one. Use native controls, visible keyboard focus, and accessible names for rule reorder buttons.
+Keep **Jobs**, **Runs**, and **Logs** visible while the center workspace scrolls. Wide tables scroll inside their own panels. Detail screens use breadcrumbs, and status is shown as text as well as color. Include loading, empty, and error states. Confirm deletions and explain when saved history prevents one. Use native controls, visible keyboard focus, and accessible names for rule reorder buttons.
 
 ## Signal Forms
 

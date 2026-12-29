@@ -6,7 +6,15 @@ type WorkerCommand =
 	| { action: "runJob"; id: number }
 	| { action: "createJob" | "createRule" | "swapRules"; body: unknown }
 	| { action: "updateJob" | "updateRule"; id: number; body: unknown }
-	| { action: "listExecutions" | "listEvents"; id: number; pagination: Page };
+	| { action: "listExecutions" | "listEvents"; id: number; pagination: Page }
+	| { action: "listRuns"; pagination: Page; jobId: number | undefined; state: string | undefined }
+	| {
+			action: "listLogs";
+			pagination: Page;
+			jobId: number | undefined;
+			outcome: string | undefined;
+			search: string | undefined;
+	  };
 
 type WorkerRequest = { type: "request"; id: number; command: WorkerCommand } | { type: "shutdown" };
 

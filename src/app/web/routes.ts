@@ -19,6 +19,10 @@ function pagination(page = "1", limit = "25"): Page {
 	return { page: positiveInt(page, 1_000_000), limit: positiveInt(limit, 100) };
 }
 
+function optionalId(value: string | undefined) {
+	return value === undefined ? undefined : positiveInt(value);
+}
+
 async function jsonBody(request: Request): Promise<unknown> {
 	if (request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !== "application/json") {
 		throw new HTTPException(415, { message: "Expected application/json." });
@@ -106,8 +110,29 @@ function createApi(worker: ReturnType<typeof startWorker>, webOrigin?: string) {
 			}),
 		),
 	);
+	api.get("/executions", async (c) =>
+		Response.json(
+			await worker.request({
+				action: "listRuns",
+				pagination: pagination(c.req.query("page"), c.req.query("limit")),
+				jobId: optionalId(c.req.query("jobId")),
+				state: c.req.query("state"),
+			}),
+		),
+	);
 	api.get("/executions/:id", async (c) =>
 		Response.json(await worker.request({ action: "getExecution", id: positiveInt(c.req.param("id")) })),
+	);
+	api.get("/logs", async (c) =>
+		Response.json(
+			await worker.request({
+				action: "listLogs",
+				pagination: pagination(c.req.query("page"), c.req.query("limit")),
+				jobId: optionalId(c.req.query("jobId")),
+				outcome: c.req.query("outcome"),
+				search: c.req.query("search"),
+			}),
+		),
 	);
 	api.get("/rule-executions/:id/events", async (c) =>
 		Response.json(

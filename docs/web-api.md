@@ -20,8 +20,10 @@ The worker owns Prisma and processes database operations in FIFO order. Each ser
 | `DELETE /api/rules/:id` | Delete a rule if no execution history prevents it. |
 | `POST /api/rules/swap` | Swap two rules in the same job. Send `firstRuleId` and `secondRuleId`. |
 | `GET /api/jobs/:id/executions` | List a job's runs, newest first. |
+| `GET /api/executions` | List runs across all jobs, newest first. Filter by `jobId` or `state`. |
 | `GET /api/executions/:id` | Read a run with its rule executions and per-rule event counts. |
 | `GET /api/rule-executions/:id/events` | List saved target events for a rule execution. |
+| `GET /api/logs` | List saved target outcomes across all jobs, newest first. Filter by `jobId`, `outcome`, or `search` in the path and reason. |
 | `GET /api/events` | Open the live SSE stream. |
 
 Send request bodies as `application/json`. Paginated routes accept `page` and `limit` and return `items`, `page`, `limit`, and `hasMore`. Defaults are page 1 and 25 items. The maximum limit is 100 items.

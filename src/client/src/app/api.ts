@@ -1,4 +1,4 @@
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 
 export const API = '/api';
@@ -60,11 +60,29 @@ export interface RuleEvent {
   createdAt: string;
 }
 
+export interface RunSummary extends Execution {
+  cronJob: Pick<Job, 'id' | 'name'>;
+}
+
+export interface LogEntry extends RuleEvent {
+  executionId: number;
+  job: Pick<Job, 'id' | 'name'>;
+  ruleName: string;
+}
+
 interface Page<T> {
   items: T[];
   page: number;
   limit: number;
   hasMore: boolean;
+}
+
+function filterParams(page: number, filters: Record<string, string>) {
+  let params = new HttpParams().set('page', page);
+  for (const [name, value] of Object.entries(filters)) {
+    if (value) params = params.set(name, value);
+  }
+  return params;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -121,6 +139,18 @@ export class CleanerApi {
 
   execution(id: number) {
     return this.http.get<ExecutionDetail>(`${API}/executions/${id}`);
+  }
+
+  runs(page: number, jobId: string, state: string) {
+    return this.http.get<Page<RunSummary>>(`${API}/executions`, {
+      params: filterParams(page, { jobId, state }),
+    });
+  }
+
+  logs(page: number, jobId: string, outcome: string, search: string) {
+    return this.http.get<Page<LogEntry>>(`${API}/logs`, {
+      params: filterParams(page, { jobId, outcome, search }),
+    });
   }
 
   events(ruleExecutionId: number, page: number) {
