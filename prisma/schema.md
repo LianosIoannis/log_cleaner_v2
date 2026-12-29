@@ -17,13 +17,14 @@ A scheduled cleanup job. It stores a human-readable name, a Croner expression, a
 A cleanup operation belonging to one cron job. `position` determines its order within that job. `pattern` is a glob used to match files or directories.
 
 - `type` is `FILE` or `DIRECTORY`.
-- File rules can use `maxSizeMb` and `maxAgeExpression`. The age value is a duration string parsed with `parse-duration`.
-- Directory rules use `directoryAction`. `EMPTY` empties the matched directory; `DELETE_OLDEST` removes its oldest contents one at a time until the configured `maxSizeMb` limit is satisfied.
+- File rules require at least one of `maxSizeMb` or `maxAgeExpression` and cannot have a `directoryAction`.
+- Directory rules require `maxSizeMb` and `directoryAction` and cannot have a `maxAgeExpression`. `EMPTY` empties the matched directory; `DELETE_OLDEST` removes its oldest contents one at a time until the configured `maxSizeMb` limit is satisfied.
+- When provided, `maxSizeMb` must be positive and finite. `maxAgeExpression` is trimmed and parsed with `parse-duration` and must yield a positive, finite duration. Parsing is permissive: unrecognized parts can be ignored (for example, `1d 2weekz` parses as `1d`).
 - Rules can be enabled or disabled independently of their job.
 - `(cronJobId, position)` is unique, so two rules in one job cannot have the same position.
 - `(id, cronJobId)` is unique to support composite relationships that ensure execution records refer to a rule belonging to the same job.
 
-Applicability of the optional fields depends on `type` and `directoryAction`; enforce those combinations in application validation.
+These field combinations are enforced by the cleanup rule service, not by the Prisma schema itself.
 
 ### `CronExecution`
 
@@ -62,4 +63,6 @@ Processed, deleted, skipped, and failed counts can be derived by counting these 
 
 ## Deletion and ordering
 
-Related records use restrictive foreign-key behavior: deleting a job, rule, or execution that still has dependent records is prevented. The application should compact a job's rule positions after a rule is deleted or rules are reordered, so positions remain contiguous.
+Related records use restrictive foreign-key behavior: deleting a job, rule, or execution that still has dependent records is prevented.
+
+The cleanup rule service assigns each new rule a position at the end of its job's order and compacts positions after deletion. Positions cannot be set through ordinary create or update input. A separate operation swaps the positions of two distinct rules in the same job. A rule cannot be moved to another job through update.

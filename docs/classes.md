@@ -1,12 +1,12 @@
 # Application classes
 
-This document proposes the application classes and their responsibilities. The classes are not implemented yet; the cron job service currently provides create, update, and delete functions. The generated Prisma models represent persisted data and should not contain the cleanup or scheduling operations described here.
+This document describes the existing service functions and proposes responsibilities for the remaining application components. The generated Prisma models represent persisted data and should not contain the cleanup or scheduling operations described here.
 
 ## Proposed classes
 
 ### `CronJobService`
 
-Manages cron job configuration and persistence through Prisma.
+The cron job service currently provides functions to create, update, and delete cron jobs through Prisma. The operations below describe the intended service responsibilities; not all are implemented.
 
 **Operations**
 
@@ -19,17 +19,16 @@ Manages cron job configuration and persistence through Prisma.
 
 ### `CleanupRuleService`
 
-Manages rules belonging to a cron job.
+The cleanup rule service provides functions to manage rules belonging to a cron job.
 
 **Operations**
 
-- `create(cronJobId, input)`: validate and add a rule at a position.
-- `update(id, input)`: validate and update a rule.
-- `delete(id)`: remove a rule and compact the remaining positions.
-- `reorder(cronJobId, orderedRuleIds)`: persist the new order and compact positions.
-- `validate(input)`: check that the rule type and optional fields are compatible.
+- `createCleanupRule(data)`: validate and add a rule at the end of its job's order. The service assigns its position.
+- `updateCleanupRule(input)`: validate and update a rule; its position and cron job cannot be changed through this operation.
+- `deleteCleanupRule(id)`: remove a rule and compact the remaining positions.
+- `swapCleanupRulePositions(firstRuleId, secondRuleId)`: exchange the positions of two distinct rules belonging to the same job in a transaction.
 
-The database requires each position to be unique within its job. Rule deletion is restricted when execution history references the rule, so the service should report that constraint to its caller.
+Create and update validate that rule fields match the rule type. The database requires each position to be unique within its job. Rule deletion is restricted when execution history references the rule, and the database error is returned to the caller.
 
 ### `CronScheduler`
 
@@ -120,7 +119,7 @@ CronJobService / CleanupRuleService
 
 ## Implementation notes
 
-- Pass the shared Prisma client into services/runners that need persistence; keep database access out of filesystem handlers where practical.
+- Pass the shared Prisma client into future services/runners that need persistence where practical; the current services import it directly. Keep database access out of filesystem handlers where practical.
 - Keep target-level errors distinguishable from run-level errors so a failed deletion can be recorded without automatically hiding the outcome of the rest of the run.
-- Use the `CleanupRuleService` for all rule ordering changes so position compaction is applied consistently.
-- Croner is installed and used to validate expressions; scheduling is not implemented yet. Glob matching and `parse-duration` dependencies and implementations have not yet been added.
+- Use the cleanup rule service for ordering changes so positions are managed consistently.
+- Croner is installed and used to validate expressions; scheduling is not implemented yet. Picomatch and `parse-duration` are installed and used for input validation, but target matching and cleanup execution are not implemented yet.

@@ -33,7 +33,6 @@ const cleanupRuleBaseSchema = v.strictObject({
 	name: v.pipe(v.string(), v.nonEmpty()),
 	type: v.enum(RuleType),
 	pattern: globPatternSchema,
-	position: v.pipe(v.number(), v.integer(), v.minValue(0)),
 	maxSizeMb: v.exactOptional(v.nullable(v.pipe(v.number(), v.finite(), v.gtValue(0)))),
 	maxAgeExpression: v.exactOptional(v.nullable(durationExpressionSchema)),
 	directoryAction: v.exactOptional(v.nullable(v.enum(DirectoryAction))),
@@ -51,18 +50,27 @@ const cleanupRuleCreateSchema = v.pipe(
 		(data) => data.type !== RuleType.DIRECTORY || (data.maxSizeMb != null && data.directoryAction != null),
 		"Directory rules require maxSizeMb and directoryAction",
 	),
+	v.check(
+		(data) => data.type !== RuleType.FILE || data.directoryAction == null,
+		"File rules cannot have a directoryAction",
+	),
+	v.check(
+		(data) => data.type !== RuleType.DIRECTORY || data.maxAgeExpression == null,
+		"Directory rules cannot have a maxAgeExpression",
+	),
 );
 
 const cleanupRuleUpdateSchema = v.strictObject({
 	id: idNumberSchema,
-	data: v.strictObject({
-		...cleanupRuleCreateSchema.entries,
-		name: v.exactOptional(cleanupRuleCreateSchema.entries.name),
-		type: v.exactOptional(cleanupRuleCreateSchema.entries.type),
-		pattern: v.exactOptional(cleanupRuleCreateSchema.entries.pattern),
-		position: v.exactOptional(cleanupRuleCreateSchema.entries.position),
-		cronJobId: v.exactOptional(cleanupRuleCreateSchema.entries.cronJobId),
-	}),
+	data: v.omit(
+		v.strictObject({
+			...cleanupRuleCreateSchema.entries,
+			name: v.exactOptional(cleanupRuleCreateSchema.entries.name),
+			type: v.exactOptional(cleanupRuleCreateSchema.entries.type),
+			pattern: v.exactOptional(cleanupRuleCreateSchema.entries.pattern),
+		}),
+		["cronJobId"],
+	),
 });
 
 type CleanupRuleCreate = v.InferInput<typeof cleanupRuleCreateSchema>;
@@ -92,8 +100,18 @@ async function createCleanupRule(data: CleanupRuleCreate) {
 	const parsedData = v.parse(cleanupRuleCreateSchema, data);
 
 	return await prisma.$transaction(async (tx) => {
+		const maxPosition = await tx.cleanupRule.aggregate({
+			where: { cronJobId: parsedData.cronJobId },
+			_max: { position: true },
+		});
+
+		const newPosition = (maxPosition?._max?.position ?? -1) + 1;
+
 		const created = await tx.cleanupRule.create({
-			data: parsedData,
+			data: {
+				...parsedData,
+				position: newPosition,
+			},
 		});
 
 		await normalizeCleanupRulePositions(tx, parsedData.cronJobId);
@@ -112,7 +130,6 @@ async function updateCleanupRule(input: CleanupRuleUpdate) {
 				name: true,
 				type: true,
 				pattern: true,
-				position: true,
 				maxSizeMb: true,
 				maxAgeExpression: true,
 				directoryAction: true,
@@ -149,4 +166,62 @@ async function deleteCleanupRule(id: IdNumber) {
 	});
 }
 
-export { type CleanupRuleCreate, type CleanupRuleUpdate, createCleanupRule, deleteCleanupRule, updateCleanupRule };
+async function swapCleanupRulePositions(firstRuleId: IdNumber, secondRuleId: IdNumber) {
+	const parsedFirstRuleId = v.parse(idNumberSchema, firstRuleId);
+	const parsedSecondRuleId = v.parse(idNumberSchema, secondRuleId);
+
+	if (parsedFirstRuleId === parsedSecondRuleId) {
+		throw new Error("Cannot swap the same rule.");
+	}
+
+	return prisma.$transaction(async (tx) => {
+		const firstRule = await tx.cleanupRule.findUniqueOrThrow({
+			where: { id: parsedFirstRuleId },
+			select: { id: true, position: true, cronJobId: true },
+		});
+
+		const secondRule = await tx.cleanupRule.findUniqueOrThrow({
+			where: { id: parsedSecondRuleId },
+			select: { id: true, position: true, cronJobId: true },
+		});
+
+		if (firstRule.cronJobId !== secondRule.cronJobId) {
+			throw new Error("Both rules must belong to the same cron job.");
+		}
+
+		const { _max } = await tx.cleanupRule.aggregate({
+			where: { cronJobId: firstRule.cronJobId },
+			_max: { position: true },
+		});
+
+		if (_max.position === null) {
+			throw new Error("Cannot allocate a temporary position.");
+		}
+
+		const temporaryPosition = _max.position + 1;
+
+		await tx.cleanupRule.update({
+			where: { id: firstRule.id },
+			data: { position: temporaryPosition },
+		});
+
+		await tx.cleanupRule.update({
+			where: { id: secondRule.id },
+			data: { position: firstRule.position },
+		});
+
+		await tx.cleanupRule.update({
+			where: { id: firstRule.id },
+			data: { position: secondRule.position },
+		});
+	});
+}
+
+export {
+	type CleanupRuleCreate,
+	type CleanupRuleUpdate,
+	createCleanupRule,
+	deleteCleanupRule,
+	swapCleanupRulePositions,
+	updateCleanupRule,
+};
