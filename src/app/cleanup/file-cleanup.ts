@@ -38,7 +38,7 @@ async function cleanupFiles(rule: CleanupRule): Promise<FileCleanupResult[]> {
 	});
 
 	for (const path of paths) {
-		const result = await cleanupFile(path, maxSizeMb * BYTES_IN_MB, maxAgeMs);
+		const result = await cleanupFile(path, maxSizeMb, maxAgeMs);
 		cleanupResults.push(result);
 	}
 
@@ -61,7 +61,7 @@ async function cleanupFile(filePath: string, maxSizeMb: number, maxAgeMs: number
 		const fileSize = stats.size;
 		const fileAgeMs = Date.now() - stats.mtimeMs;
 
-		if (maxSizeMb > 0 && isFileLargerThan(fileSize, maxSizeMb)) {
+		if (maxSizeMb > 0 && isFileLargerThan(fileSize, maxSizeMb * BYTES_IN_MB)) {
 			try {
 				await unlink(targetPath);
 

@@ -20,13 +20,13 @@ The service requires absolute patterns, validates them with Picomatch, and rejec
 
 - `type` is `FILE` or `DIRECTORY`.
 - File rules require at least one of `maxSizeMb` or `maxAgeExpression` and cannot have a `directoryAction`. A matched file qualifies for deletion when its size exceeds `maxSizeMb` or its age since last modification exceeds `maxAgeExpression`; when both are configured, either condition is sufficient. `maxSizeMb` uses 1,048,576-byte units for files.
-- Directory rules require `maxSizeMb` and `directoryAction` and cannot have a `maxAgeExpression`. The action runs only when the matched directory's size exceeds `maxSizeMb`. `EMPTY` empties the directory; `DELETE_OLDEST` removes its oldest contents one at a time until its size is at or below the limit.
+- Directory rules require `maxSizeMb` and `directoryAction` and cannot have a `maxAgeExpression`. The action runs only when the matched directory's size exceeds `maxSizeMb`. The size is the sum of regular file sizes, including hidden and nested files; symbolic links are not followed or counted. `EMPTY` attempts to remove all immediate entries, recursively removing directories. `DELETE_OLDEST` attempts to remove immediate entries in last-modified order, including whole directories, until the measured size is at or below the limit, no entries remain, or size recalculation fails. Both actions remove symbolic links as entries without removing their targets.
 - When provided, `maxSizeMb` must be positive and finite. `maxAgeExpression` is trimmed and parsed with `parse-duration` and must yield a positive, finite duration. Parsing is permissive: unrecognized parts can be ignored (for example, `1d 2weekz` parses as `1d`).
 - Rules can be enabled or disabled independently of their job.
 - `(cronJobId, position)` is unique, so two rules in one job cannot have the same position.
 - `(id, cronJobId)` is unique to support composite relationships that ensure execution records refer to a rule belonging to the same job.
 
-These field combinations are enforced by the cleanup rule service, not by the Prisma schema itself. File discovery disables symbolic-link following, but Tinyglobby can traverse an explicitly named symlinked directory prefix and suppress directory-read errors. Directory cleanup is planned but not implemented yet.
+These field combinations are enforced by the cleanup rule service, not by the Prisma schema itself. Discovery disables symbolic-link following, but Tinyglobby can traverse an explicitly named symlinked directory prefix and suppress directory-read errors.
 
 ### `CronExecution`
 
@@ -51,7 +51,7 @@ Records the result for a target processed by a rule execution. `targetPath` iden
 
 - `DELETED`: the target was deleted.
 - `SKIPPED`: the target was not deleted.
-- `READ_FAILED`: the target's metadata could not be read.
+- `READ_FAILED`: the target's metadata or directory contents could not be read.
 - `DELETE_FAILED`: deletion was attempted but failed.
 - `createdAt` records when the event was created.
 - An index on `(ruleExecutionId, createdAt)` supports retrieving a rule execution's events in time order.

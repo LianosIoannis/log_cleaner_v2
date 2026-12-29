@@ -100,15 +100,21 @@ Consider an async generator in the future so the runner can record each result a
 
 ### `DirectoryCleanupHandler`
 
-Applies a directory rule to matched directories.
+The directory cleanup handler discovers and processes directories for an entire directory rule.
 
 **Operations**
 
-- `process(rule, directoryPath)`: perform the configured directory action and return the events for affected targets.
-- `empty(directoryPath)`: remove the directory's contents.
-- `deleteOldestUntilWithinLimit(directoryPath, maxSizeMb)`: remove contents one at a time, oldest first, until the directory is within its size limit.
+- `cleanupDirectories(rule)`: discover matching directories, process them one at a time, and return outcomes for the runner to record.
 
-Run either directory action only when the directory's size exceeds `maxSizeMb`. `DELETE_OLDEST` stops when the size is at or below the limit.
+Directory size is the sum of regular file sizes, including hidden files and files in nested directories. Symbolic links are not followed or counted. Either action runs only when that size exceeds `maxSizeMb`.
+
+`EMPTY` attempts to remove all immediate entries, including hidden entries and symbolic links, recursively removing ordinary directories without following links. `DELETE_OLDEST` attempts to remove immediate entries in last-modified order, including whole subdirectories. It recalculates the size after each attempt and stops when the measured size is at or below the limit, no entries remain, or the size cannot be read. A symbolic link can be removed as an entry without removing its target.
+
+A directory at or below the limit produces a `SKIPPED` result. An initial metadata or contents read failure produces `READ_FAILED` without deleting entries from that directory. If a size recalculation fails after a deletion, the handler preserves earlier results, adds `READ_FAILED`, and stops processing that directory. Deletion failures produce `DELETE_FAILED`; the handler continues with remaining entries unless size recalculation fails.
+
+For a missing or nonpositive size limit or a missing action, the current handler returns `SKIPPED` with an empty `targetPath` rather than throwing. It does not independently check that the size is finite; the cleanup rule service performs that validation.
+
+Directory discovery uses the same Tinyglobby options and limitations as file discovery. Sizes and contents can change between inspection and deletion.
 
 ### `ExecutionHistoryService`
 
@@ -150,4 +156,4 @@ CronJobService / CleanupRuleService
 - Pass the shared Prisma client into future services/runners that need persistence where practical; the current services import it directly. Keep database access out of filesystem handlers where practical.
 - Keep target-level errors distinguishable from run-level errors so a failed deletion can be recorded without automatically hiding the outcome of the rest of the run.
 - Use the cleanup rule service for ordering changes so positions are managed consistently.
-- Croner is installed and used to validate expressions; scheduling is not implemented yet. Picomatch validates rule globs, Tinyglobby discovers file targets, and `parse-duration` parses age limits. The runners and directory cleanup are not implemented yet.
+- Croner is installed and used to validate expressions; scheduling is not implemented yet. Picomatch validates rule globs, Tinyglobby discovers file and directory targets, and `parse-duration` parses age limits. The runners are not implemented yet.

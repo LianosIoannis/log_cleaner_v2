@@ -1,6 +1,6 @@
 # Application flow
 
-This diagram describes the intended high-level flow for the log-cleaner application. The file cleanup handler is implemented; the scheduler, runners, configuration interface, and directory cleanup are not implemented yet.
+This diagram describes the intended high-level flow for the log-cleaner application. The file and directory cleanup handlers are implemented; the scheduler, runners, and configuration interface are not implemented yet.
 
 ```mermaid
 flowchart TD
@@ -25,7 +25,7 @@ flowchart TD
         directorySize -->|yes| directoryAction{Directory action}
         directorySize -->|no: SKIPPED| recordEvent
         directoryAction -->|EMPTY| emptyDir[Empty matched directory]
-        directoryAction -->|DELETE_OLDEST| trimDir[Delete oldest contents<br/>until size is at or below maxSizeMb]
+        directoryAction -->|DELETE_OLDEST| trimDir[Delete oldest immediate entries<br/>toward maxSizeMb]
         filePolicy --> processTargets[Process matched targets]
         emptyDir --> processTargets
         trimDir --> processTargets
