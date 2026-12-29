@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "ts-clarity": {
+      "commit": "59d7d5ccb52159d9ca0bdebd9480e1101e7b0834",
+      "computedHash": "270ca4156ea6a688f63f63b894278b80aa661d701fe7174cd2df8878f661e844",
+      "skillPath": "SKILL.md",
+      "source": "LianosIoannis/ts-clarity",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
