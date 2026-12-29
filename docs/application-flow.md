@@ -19,10 +19,12 @@ flowchart TD
         nextRule -->|yes| createRuleRun[Create RuleExecution]
         createRuleRun --> match[Match targets using the rule glob]
         match --> ruleType{Rule type}
-        ruleType -->|FILE| filePolicy[Evaluate file rule settings<br/>maxSizeMb and/or maxAgeExpression]
-        ruleType -->|DIRECTORY| directoryAction{Directory action}
+        ruleType -->|FILE| filePolicy[Delete if size exceeds maxSizeMb<br/>or age matches maxAgeExpression]
+        ruleType -->|DIRECTORY| directorySize{Directory size exceeds maxSizeMb?}
+        directorySize -->|yes| directoryAction{Directory action}
+        directorySize -->|no: SKIPPED| recordEvent
         directoryAction -->|EMPTY| emptyDir[Empty matched directory]
-        directoryAction -->|DELETE_OLDEST| trimDir[Delete oldest contents<br/>until maxSizeMb is satisfied]
+        directoryAction -->|DELETE_OLDEST| trimDir[Delete oldest contents<br/>until size is at or below maxSizeMb]
         filePolicy --> processTargets[Process matched targets]
         emptyDir --> processTargets
         trimDir --> processTargets

@@ -17,14 +17,14 @@ A scheduled cleanup job. It stores a human-readable name, a Croner expression, a
 A cleanup operation belonging to one cron job. `position` determines its order within that job. `pattern` is a glob used to match files or directories.
 
 - `type` is `FILE` or `DIRECTORY`.
-- File rules require at least one of `maxSizeMb` or `maxAgeExpression` and cannot have a `directoryAction`.
-- Directory rules require `maxSizeMb` and `directoryAction` and cannot have a `maxAgeExpression`. `EMPTY` empties the matched directory; `DELETE_OLDEST` removes its oldest contents one at a time until the configured `maxSizeMb` limit is satisfied.
+- File rules require at least one of `maxSizeMb` or `maxAgeExpression` and cannot have a `directoryAction`. A matched file qualifies for deletion when its size exceeds `maxSizeMb` or its age matches `maxAgeExpression`; when both are configured, either condition is sufficient.
+- Directory rules require `maxSizeMb` and `directoryAction` and cannot have a `maxAgeExpression`. The action runs only when the matched directory's size exceeds `maxSizeMb`. `EMPTY` empties the directory; `DELETE_OLDEST` removes its oldest contents one at a time until its size is at or below the limit.
 - When provided, `maxSizeMb` must be positive and finite. `maxAgeExpression` is trimmed and parsed with `parse-duration` and must yield a positive, finite duration. Parsing is permissive: unrecognized parts can be ignored (for example, `1d 2weekz` parses as `1d`).
 - Rules can be enabled or disabled independently of their job.
 - `(cronJobId, position)` is unique, so two rules in one job cannot have the same position.
 - `(id, cronJobId)` is unique to support composite relationships that ensure execution records refer to a rule belonging to the same job.
 
-These field combinations are enforced by the cleanup rule service, not by the Prisma schema itself.
+These field combinations are enforced by the cleanup rule service, not by the Prisma schema itself. The cleanup behavior described above is planned; the cleanup runtime is not implemented yet.
 
 ### `CronExecution`
 

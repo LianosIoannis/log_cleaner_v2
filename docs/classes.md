@@ -93,7 +93,7 @@ Applies a file rule to matched files.
 
 - `process(rule, filePath)`: evaluate the configured file conditions, perform the applicable operation, and return the event outcome and optional reason.
 
-The `maxAgeExpression` value is a duration string parsed with `parse-duration`. The precise semantics of `maxSizeMb` for file rules still need to be defined before this handler is implemented.
+The `maxAgeExpression` value is a duration string parsed with `parse-duration`. A matched file qualifies for deletion if its size exceeds `maxSizeMb` or its age matches `maxAgeExpression`. When both are configured, either condition is sufficient.
 
 ### `DirectoryCleanupHandler`
 
@@ -104,6 +104,8 @@ Applies a directory rule to matched directories.
 - `process(rule, directoryPath)`: perform the configured directory action and return the events for affected targets.
 - `empty(directoryPath)`: remove the directory's contents.
 - `deleteOldestUntilWithinLimit(directoryPath, maxSizeMb)`: remove contents one at a time, oldest first, until the directory is within its size limit.
+
+Run either directory action only when the directory's size exceeds `maxSizeMb`. `DELETE_OLDEST` stops when the size is at or below the limit.
 
 ### `ExecutionHistoryService`
 
