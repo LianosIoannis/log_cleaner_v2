@@ -1,22 +1,9 @@
 import parseDuration from "parse-duration";
-import picomatch from "picomatch";
 import * as v from "valibot";
 import { DirectoryAction, RuleType } from "../db/generated/prisma/browser.ts";
 import prisma, { type TxClient } from "../db/prisma.ts";
+import { globPatternSchema } from "../shared/glob-pattern.ts";
 import { type IdNumber, idNumberSchema } from "../shared/models.ts";
-
-const globPatternSchema = v.pipe(
-	v.string(),
-	v.nonEmpty(),
-	v.check((value) => {
-		try {
-			picomatch.makeRe(value, { strictBrackets: true });
-			return true;
-		} catch {
-			return false;
-		}
-	}, "Invalid glob pattern"),
-);
 
 const durationExpressionSchema = v.pipe(
 	v.string(),

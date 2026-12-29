@@ -1,6 +1,6 @@
 # Application flow
 
-This diagram describes the intended high-level flow for the log-cleaner application. The scheduler, configuration interface, and cleanup runtime are not implemented yet.
+This diagram describes the intended high-level flow for the log-cleaner application. The file cleanup handler is implemented; the scheduler, runners, configuration interface, and directory cleanup are not implemented yet.
 
 ```mermaid
 flowchart TD
@@ -17,10 +17,11 @@ flowchart TD
         createRun --> loadRules[Load enabled rules<br/>ordered by position]
         loadRules --> nextRule{Another rule?}
         nextRule -->|yes| createRuleRun[Create RuleExecution]
-        createRuleRun --> match[Match targets using the rule glob]
-        match --> ruleType{Rule type}
-        ruleType -->|FILE| filePolicy[Delete if size exceeds maxSizeMb<br/>or age matches maxAgeExpression]
-        ruleType -->|DIRECTORY| directorySize{Directory size exceeds maxSizeMb?}
+        createRuleRun --> ruleType{Rule type}
+        ruleType -->|FILE| fileMatch[Discover matched files]
+        fileMatch --> filePolicy[Delete if size exceeds maxSizeMb<br/>or creation age exceeds maxAgeExpression]
+        ruleType -->|DIRECTORY| directoryMatch[Discover matched directories]
+        directoryMatch --> directorySize{Directory size exceeds maxSizeMb?}
         directorySize -->|yes| directoryAction{Directory action}
         directorySize -->|no: SKIPPED| recordEvent
         directoryAction -->|EMPTY| emptyDir[Empty matched directory]

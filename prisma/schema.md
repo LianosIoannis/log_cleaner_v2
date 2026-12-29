@@ -16,15 +16,17 @@ A scheduled cleanup job. It stores a human-readable name, a Croner expression, a
 
 A cleanup operation belonging to one cron job. `position` determines its order within that job. `pattern` is a glob used to match files or directories.
 
+The service validates patterns with Picomatch and rejects standalone leading negation, such as `!*.log`; negative extglobs such as `!(keep).log` remain valid. File discovery uses Tinyglobby with case-sensitive matching. Wildcards exclude dot-prefixed files and directories unless the pattern explicitly matches them. Relative patterns are resolved from the process working directory. On Windows, backslashes in patterns are normalized to forward slashes.
+
 - `type` is `FILE` or `DIRECTORY`.
-- File rules require at least one of `maxSizeMb` or `maxAgeExpression` and cannot have a `directoryAction`. A matched file qualifies for deletion when its size exceeds `maxSizeMb` or its age matches `maxAgeExpression`; when both are configured, either condition is sufficient.
+- File rules require at least one of `maxSizeMb` or `maxAgeExpression` and cannot have a `directoryAction`. A matched file qualifies for deletion when its size exceeds `maxSizeMb` or its creation age exceeds `maxAgeExpression`; when both are configured, either condition is sufficient. `maxSizeMb` uses 1,048,576-byte units for files.
 - Directory rules require `maxSizeMb` and `directoryAction` and cannot have a `maxAgeExpression`. The action runs only when the matched directory's size exceeds `maxSizeMb`. `EMPTY` empties the directory; `DELETE_OLDEST` removes its oldest contents one at a time until its size is at or below the limit.
 - When provided, `maxSizeMb` must be positive and finite. `maxAgeExpression` is trimmed and parsed with `parse-duration` and must yield a positive, finite duration. Parsing is permissive: unrecognized parts can be ignored (for example, `1d 2weekz` parses as `1d`).
 - Rules can be enabled or disabled independently of their job.
 - `(cronJobId, position)` is unique, so two rules in one job cannot have the same position.
 - `(id, cronJobId)` is unique to support composite relationships that ensure execution records refer to a rule belonging to the same job.
 
-These field combinations are enforced by the cleanup rule service, not by the Prisma schema itself. The cleanup behavior described above is planned; the cleanup runtime is not implemented yet.
+These field combinations are enforced by the cleanup rule service, not by the Prisma schema itself. File cleanup excludes symbolic links and does not traverse symlinked directories. Directory cleanup is planned but not implemented yet.
 
 ### `CronExecution`
 

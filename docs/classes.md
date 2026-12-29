@@ -80,20 +80,21 @@ The proposed runner will execute one rule within a cron execution and coordinate
 
 **Operations**
 
-- `run(rule, cronExecution)`: create a `RuleExecution`, find matching targets, delegate according to rule type, persist the resulting events, and set `finishedAt`.
-- `findTargets(rule)`: use the rule's glob pattern and type to find matching paths.
+- `run(rule, cronExecution)`: create a `RuleExecution`, delegate discovery and cleanup according to rule type, persist the resulting events, and set `finishedAt`.
 
 The runner should record a `RuleEvent` for each target with an outcome of `DELETED`, `SKIPPED`, or `DELETE_FAILED`. It should not add a separate state to `RuleExecution`.
 
 ### `FileCleanupHandler`
 
-Applies a file rule to matched files.
+The file cleanup handler discovers and processes files for an entire file rule.
 
 **Operations**
 
-- `process(rule, filePath)`: evaluate the configured file conditions, perform the applicable operation, and return the event outcome and optional reason.
+- `cleanupFiles(rule)`: discover targets using Tinyglobby, process them one at a time, and yield each outcome and optional reason for the runner to record.
 
-The `maxAgeExpression` value is a duration string parsed with `parse-duration`. A matched file qualifies for deletion if its size exceeds `maxSizeMb` or its age matches `maxAgeExpression`. When both are configured, either condition is sufficient.
+The handler uses creation time for age, and `maxSizeMb` is measured in units of 1,048,576 bytes. A file qualifies for deletion if its size exceeds `maxSizeMb` or its age exceeds the duration parsed from `maxAgeExpression`. When both are configured, either condition is sufficient.
+
+Discovery excludes symbolic links and does not traverse symlinked directories, including explicitly named prefixes. Excluded links do not produce events. Discovery or metadata errors are propagated; deletion failures produce `DELETE_FAILED` results. The filesystem may still change between inspection and deletion.
 
 ### `DirectoryCleanupHandler`
 
@@ -127,8 +128,8 @@ CronScheduler
       -> startCronExecution(jobId)
       -> CleanupRuleRunner.run(rule, cronExecution)
           -> startRuleExecution(cronExecutionId, cleanupRuleId)
-          -> FileCleanupHandler.process(...) or DirectoryCleanupHandler.process(...)
-          -> persist RuleEvent records
+          -> cleanupFiles(rule) or directory cleanup handler
+          -> persist each RuleEvent
           -> finishRuleExecution(id)
       -> finishCronExecution(id, state)
 ```
@@ -147,4 +148,4 @@ CronJobService / CleanupRuleService
 - Pass the shared Prisma client into future services/runners that need persistence where practical; the current services import it directly. Keep database access out of filesystem handlers where practical.
 - Keep target-level errors distinguishable from run-level errors so a failed deletion can be recorded without automatically hiding the outcome of the rest of the run.
 - Use the cleanup rule service for ordering changes so positions are managed consistently.
-- Croner is installed and used to validate expressions; scheduling is not implemented yet. Picomatch and `parse-duration` are installed and used for input validation, but target matching and cleanup execution are not implemented yet.
+- Croner is installed and used to validate expressions; scheduling is not implemented yet. Picomatch validates rule globs, Tinyglobby discovers file targets, and `parse-duration` parses age limits. The runners and directory cleanup are not implemented yet.
