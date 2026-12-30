@@ -12,10 +12,14 @@ const ruleEventCreateSchema = v.strictObject({
 
 type RuleEventCreate = v.InferInput<typeof ruleEventCreateSchema>;
 
-async function createRuleEvent(input: RuleEventCreate) {
-	return prisma.ruleEvent.create({
-		data: v.parse(ruleEventCreateSchema, input),
+async function createRuleEvents(inputs: RuleEventCreate[]) {
+	const data = inputs.map((input) => {
+		const event = v.parse(ruleEventCreateSchema, input);
+		return { ...event, reason: event.reason ?? null };
 	});
+
+	const events = await prisma.ruleEvent.createManyAndReturn({ data });
+	return events.sort((first, second) => first.id - second.id);
 }
 
-export { createRuleEvent, type RuleEventCreate };
+export { createRuleEvents };
