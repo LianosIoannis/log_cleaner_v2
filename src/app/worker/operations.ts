@@ -98,11 +98,22 @@ async function executeDatabaseCommand(command: Exclude<WorkerCommand, { action: 
 			});
 			return pageOf(results, pagination);
 		}
-		case "getExecution":
-			return prisma.cronExecution.findUniqueOrThrow({
+		case "getExecution": {
+			const execution = await prisma.cronExecution.findUniqueOrThrow({
 				where: { id: command.id },
 				include: { ruleExecutions: { orderBy: { id: "asc" }, include: { _count: { select: { ruleEvents: true } } } } },
 			});
+			const outcomes = await prisma.ruleEvent.groupBy({
+				by: ["outcome"],
+				where: { ruleExecution: { cronExecutionId: execution.id } },
+				_count: { _all: true },
+			});
+			const outcomeCounts = { DELETED: 0, SKIPPED: 0, READ_FAILED: 0, DELETE_FAILED: 0 };
+			for (const { outcome, _count } of outcomes) {
+				outcomeCounts[outcome] = _count._all;
+			}
+			return { ...execution, outcomeCounts };
+		}
 		case "listEvents": {
 			const execution = await prisma.ruleExecution.findUniqueOrThrow({
 				where: { id: command.id },

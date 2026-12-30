@@ -1,6 +1,6 @@
 import { HlmButtonImports } from '@ui/button';
 import { HlmBadgeImports } from '@ui/badge';
-import { DatePipe, TitleCasePipe } from '@angular/common';
+import { DatePipe, DecimalPipe, TitleCasePipe } from '@angular/common';
 import {
   Component,
   computed,
@@ -18,7 +18,7 @@ import { LiveUpdates } from './live-updates';
 import { outcomeClass, outcomeLabels } from './log-outcome';
 
 @Component({
-  imports: [HlmButtonImports, HlmBadgeImports, RouterLink, DatePipe, TitleCasePipe],
+  imports: [HlmButtonImports, HlmBadgeImports, RouterLink, DatePipe, DecimalPipe, TitleCasePipe],
   template: `
     <nav class="crumbs" aria-label="Breadcrumb">
       <a routerLink="/runs">Runs</a>
@@ -57,6 +57,27 @@ import { outcomeClass, outcomeLabels } from './log-outcome';
           <div>
             <dt>Rules executed</dt>
             <dd>{{ run.ruleExecutions.length }}</dd>
+          </div>
+        </dl>
+      </section>
+      <section class="panel">
+        <header class="panel-header"><h2>Outcome totals</h2></header>
+        <dl class="facts">
+          <div>
+            <dt>Deleted</dt>
+            <dd>{{ run.outcomeCounts.DELETED | number }}</dd>
+          </div>
+          <div>
+            <dt>Skipped</dt>
+            <dd>{{ run.outcomeCounts.SKIPPED | number }}</dd>
+          </div>
+          <div>
+            <dt>Read failures</dt>
+            <dd>{{ run.outcomeCounts.READ_FAILED | number }}</dd>
+          </div>
+          <div>
+            <dt>Delete failures</dt>
+            <dd>{{ run.outcomeCounts.DELETE_FAILED | number }}</dd>
           </div>
         </dl>
       </section>
@@ -206,12 +227,14 @@ export class ExecutionPage {
   readonly outcomeClass = outcomeClass;
 
   constructor() {
+    let refreshedRevision = 0;
     effect(() => {
-      if (!this.live.revision()) return;
-      untracked(() => {
-        this.execution.reload();
-        this.events.reload();
-      });
+      const revision = this.live.revision();
+      if (revision === refreshedRevision || this.execution.isLoading()) return;
+      if (this.execution.reload()) refreshedRevision = revision;
+    });
+    effect(() => {
+      if (this.live.revision()) untracked(() => this.events.reload());
     });
   }
 }

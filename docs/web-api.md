@@ -21,7 +21,7 @@ The worker owns Prisma and processes database operations in FIFO order. Each ser
 | `POST /api/rules/swap` | Swap two rules in the same job. Send `firstRuleId` and `secondRuleId`. |
 | `GET /api/jobs/:id/executions` | List a job's runs, newest first. |
 | `GET /api/executions` | List runs across all jobs, newest first. Filter by `jobId` or `state`. |
-| `GET /api/executions/:id` | Read a run with its rule executions and per-rule event counts. |
+| `GET /api/executions/:id` | Read a run with its rule executions, per-rule event counts, and run-wide `outcomeCounts`. |
 | `GET /api/rule-executions/:id/events` | List saved target events for a rule execution. |
 | `GET /api/logs` | List saved target outcomes across all jobs, newest first. Filter by `jobId`, `outcome`, or `search` in the path and reason. |
 | `GET /api/events` | Open the live SSE stream. |

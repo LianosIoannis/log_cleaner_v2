@@ -50,6 +50,7 @@ export interface RuleExecution {
 
 export interface ExecutionDetail extends Execution {
   ruleExecutions: RuleExecution[];
+  outcomeCounts: Record<RuleEvent['outcome'], number>;
 }
 
 export interface RuleEvent {
