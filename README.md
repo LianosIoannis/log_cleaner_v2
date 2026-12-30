@@ -25,7 +25,7 @@ npm start
 npm --prefix src/client start
 ```
 
-Open [http://localhost:4200](http://localhost:4200). Angular proxies `/api` to the backend at `http://127.0.0.1:3000`. The source checkout defaults to SQLite at `data/log.db` through `DATABASE_URL`. The scheduler checks for due jobs as soon as the backend starts, so review enabled jobs in any database you bring over before starting it.
+Open [http://localhost:4200](http://localhost:4200). Angular proxies `/api` to the backend at `http://127.0.0.1:3000`. The source checkout defaults to SQLite at `data/log.db` through `DATABASE_URL`. Croner triggers enabled jobs at their scheduled times. The worker also checks for missed runs at startup and every five minutes, so review enabled jobs in any database you bring over before starting it.
 
 ## Create and run a job
 

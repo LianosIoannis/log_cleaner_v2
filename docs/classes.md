@@ -19,7 +19,7 @@ The backend uses service functions over Prisma models, with orchestration in the
 
 ## Scheduling and execution
 
-- [`startCronScheduler`](../src/app/scheduler/cron-scheduler.ts) checks for due jobs at startup, every five minutes, and after job create, update, or delete commands. It waits for active checks during shutdown.
+- [`startCronScheduler`](../src/app/scheduler/cron-scheduler.ts) sets a Croner timer for each enabled job and checks for missed runs at startup, every five minutes, and after job create, update, or delete commands. Both paths use the same job-start checks. Shutdown stops the timers and waits for active checks.
 - [`startCronJob`](../src/app/runners/cron-job-runner.ts) reserves a job, loads its enabled rules in order, and creates a `RUNNING` execution. It returns the execution and a completion promise. `runCronJob` waits for that promise. The worker waits for active jobs before disconnecting Prisma.
 - [The cron execution service](../src/app/services/cron-execution.ts) creates and finishes run records. Finishing sets `finishedAt` and either `COMPLETED` or `FAILED`.
 - [The rule execution service](../src/app/services/rule-execution.ts) checks that the rule and run belong to the same job and starts one execution per rule in that run. It records when the rule finishes.

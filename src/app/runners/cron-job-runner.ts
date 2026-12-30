@@ -43,10 +43,11 @@ async function startCronJob(cronJobId: IdNumber, scheduled = false) {
 
 		if (scheduled) {
 			const schedule = new Cron(job.expression, { timezone: job.timeZone });
-			const [previousSlot] = schedule.previousRuns(1);
-			if (!previousSlot || previousSlot < job.createdAt) return;
+			// Croner's search is exclusive. Include jobs due at this exact millisecond.
+			const [latestSlot] = schedule.previousRuns(1, new Date(Date.now() + 1));
+			if (!latestSlot || latestSlot < job.createdAt) return;
 			const existing = await prisma.cronExecution.findFirst({
-				where: { cronJobId: id, startedAt: { gte: previousSlot } },
+				where: { cronJobId: id, startedAt: { gte: latestSlot } },
 				select: { id: true },
 			});
 			if (existing) return;

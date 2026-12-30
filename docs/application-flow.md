@@ -4,7 +4,7 @@ Run `npm start` to start the [Hono API](web-api.md) and its cleanup worker. The 
 
 ## Starting a run
 
-The scheduler checks enabled jobs at startup, every five minutes, and after the API creates, updates, or deletes a job. Each check considers the latest scheduled time in the job's time zone. The worker starts the job if that time is on or after the job's creation, no execution started since then, and the job is free to run. Manual and failed executions count toward the schedule.
+Croner sets a timer for each enabled job in its time zone. The worker also checks for missed runs at startup, every five minutes, and after the API creates, updates, or deletes a job. These checks refresh the timers when schedules change. Both timers and fallback checks use the same job-start logic and consider the latest scheduled time. The worker starts the job if that time is on or after the job's creation, no execution started since then, and the job is free to run. Manual and failed executions count toward the schedule.
 
 **Run now** starts an enabled job immediately if it has no active run. The API returns the initial `RUNNING` execution while cleanup continues. During a run, the worker applies the enabled rules in position order.
 

@@ -60,7 +60,7 @@ The run details API groups these events by `outcome` across all rules in the run
 
 ## Execution flow
 
-1. The scheduler checks the latest due time for each enabled `CronJob` using its Croner expression and time zone. An enabled job can also be started manually.
+1. A Croner timer triggers each enabled `CronJob` using its expression and time zone. The scheduler checks for the latest missed run at startup and every five minutes. An enabled job can also be started manually.
 2. The application creates a `CronExecution`, then processes that job's enabled rules in `position` order.
 3. Each rule is recorded as a `RuleExecution`, once per cron execution.
 4. After the handler returns, the worker saves one `RuleEvent` per target in database batches of up to 100. Live progress is emitted after each batch is committed.
