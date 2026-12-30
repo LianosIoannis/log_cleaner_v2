@@ -1,3 +1,3 @@
 # Log Cleaner client
 
-See [client.md](client.md) for the UI design, API integration, startup commands, and verification checklist.
+This workspace contains the Angular UI for Log Cleaner. See the [project README](../../README.md) for setup and usage, and the [client guide](client.md) for routes, forms, and live updates.

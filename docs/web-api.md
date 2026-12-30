@@ -2,7 +2,7 @@
 
 Run `npm start` to start Hono and its cleanup worker. The API listens at `http://127.0.0.1:3000/api`. Set `PORT` to change the port and `WEB_ORIGIN` to allow a web client on a different local origin, such as `http://localhost:4200`. The current API is intended for local use and has no authentication.
 
-The worker owns Prisma and processes database operations in FIFO order. Each service transaction stays together. The worker performs filesystem cleanup between database operations, so reads can run while cleanup is active.
+Hono forwards commands to the cleanup worker over Node.js IPC. The worker owns Prisma and runs database operations and service transactions in FIFO order. Filesystem cleanup runs outside the database queue. Target results are saved in batches of up to 100, with opportunities for requests to enter the queue between batches.
 
 ## Routes
 
@@ -23,13 +23,17 @@ The worker owns Prisma and processes database operations in FIFO order. Each ser
 | `GET /api/executions` | List runs across all jobs, newest first. Filter by `jobId` or `state`. |
 | `GET /api/executions/:id` | Read a run with its rule executions, per-rule event counts, and run-wide `outcomeCounts`. |
 | `GET /api/rule-executions/:id/events` | List saved target events for a rule execution. |
-| `GET /api/logs` | List saved target outcomes across all jobs, newest first. Filter by `jobId`, `outcome`, or `search` in the path and reason. |
+| `GET /api/logs` | List saved target outcomes across all jobs, newest first. Filter by `jobId` or `outcome`, or use `search` to match either the path or the reason. |
 | `GET /api/events` | Open the live SSE stream. |
 
-Send request bodies as `application/json`. Paginated routes accept `page` and `limit` and return `items`, `page`, `limit`, and `hasMore`. Defaults are page 1 and 25 items. The maximum limit is 100 items.
+Send job and rule create, update, and swap bodies as `application/json`. The **Run now** endpoint takes no body. Paginated routes accept `page` and `limit` and return `items`, `page`, `limit`, and `hasMore`. Defaults are page 1 and 25 items. The maximum limit is 100 items.
+
+## Run outcome counts
+
+`GET /api/executions/:id` returns `outcomeCounts` with `DELETED`, `SKIPPED`, `READ_FAILED`, and `DELETE_FAILED`. Each value is the number of saved results across all rule executions for that run. All four keys are present, including when a count is zero. Per-rule totals remain available in `ruleExecutions[]._count.ruleEvents`.
 
 ## Live updates
 
-Connect with `EventSource` to `/api/events`. The server sends `ready` when the stream opens, followed by `job-started`, `rule-started`, `rule-event`, `rule-finished`, and `job-finished` as records are saved. Target events arrive after the cleanup handler returns results for its rule. On every `ready`, reload the execution history you are displaying to recover updates missed during a disconnect.
+Connect with `EventSource` to `/api/events`. The server sends `ready` when the stream opens. Progress events are `job-started`, `rule-started`, `rule-event`, `rule-finished`, and `job-finished`. Target results become available after the cleanup handler returns and its batches are committed. The stream still sends one `rule-event` per saved target. Reload visible history on `ready` to recover updates missed during a disconnect.
 
 Stop with Ctrl+C. The server closes its streams, and the worker stops checking for due jobs, finishes active operations, and closes SQLite.

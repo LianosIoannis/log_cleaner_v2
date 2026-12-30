@@ -42,7 +42,7 @@ Records one cleanup rule's participation in a cron execution, including its star
 
 - It references both a `CronExecution` and a `CleanupRule`.
 - Composite foreign keys enforce that both belong to the same cron job.
-- The schema declares `(cronExecutionId, cleanupRuleId)` unique, limiting a rule to one execution per cron execution. The database enforces this after the schema change is applied.
+- The initial migration creates a unique index on `(cronExecutionId, cleanupRuleId)`, limiting a rule to one execution per cron execution.
 - The rule execution service starts records after checking both references belong to the same job and that the rule has not already started in that run. It finishes an unfinished record by setting `finishedAt`; missing or already-finished records are rejected.
 
 ### `RuleEvent`
@@ -56,18 +56,18 @@ Records the result for a target processed by a rule execution. `targetPath` iden
 - `createdAt` records when the event was created.
 - An index on `(ruleExecutionId, createdAt)` supports retrieving a rule execution's events in time order.
 
-Processed, deleted, skipped, and failed counts can be derived by counting these event records and grouping by `outcome`; no separate metric columns are required.
+The run details API groups these events by `outcome` across all rules in the run and returns separate deleted, skipped, read failure, and delete failure totals. The database stores the event records and derives counts when requested.
 
 ## Execution flow
 
-1. The scheduler triggers an enabled `CronJob` according to its Croner expression and time zone.
+1. The scheduler checks the latest due time for each enabled `CronJob` using its Croner expression and time zone. An enabled job can also be started manually.
 2. The application creates a `CronExecution`, then processes that job's enabled rules in `position` order.
 3. Each rule is recorded as a `RuleExecution`, once per cron execution.
-4. The application records a `RuleEvent` for each target with the resulting outcome.
+4. After the handler returns, the worker saves one `RuleEvent` per target in database batches of up to 100. Live progress is emitted after each batch is committed.
 5. When the run ends, the application sets the cron execution's `finishedAt` and final `state`.
 
 ## Deletion and ordering
 
 Related records use restrictive foreign-key behavior: deleting a job, rule, or execution that still has dependent records is prevented.
 
-The cleanup rule service assigns each new rule a position at the end of its job's order and compacts positions after deletion. Positions cannot be set through ordinary create or update input. A separate operation swaps the positions of two distinct rules in the same job. A rule cannot be moved to another job through update.
+The cleanup rule service assigns each new rule a position at the end of its job's order and normalizes positions during ordinary create, update, and delete operations. Positions cannot be set through ordinary create or update input. A separate operation swaps the positions of two distinct rules in the same job. A rule cannot be moved to another job through update.

@@ -1,54 +1,30 @@
 # Application flow
 
-Run `npm start` to start the [Hono API](web-api.md) and its cleanup worker. The worker checks enabled jobs at startup, every five minutes, and after API changes to a job's configuration. For each job, it runs cleanup once if the latest scheduled time has passed and there is no execution since that time. A manual run or a failed attempt counts as an execution.
+Run `npm start` to start the [Hono API](web-api.md) and its cleanup worker. The worker owns the scheduler, filesystem cleanup, and SQLite access.
+
+## Starting a run
+
+The scheduler checks enabled jobs at startup, every five minutes, and after the API creates, updates, or deletes a job. Each check considers the latest scheduled time in the job's time zone. The worker starts the job if that time is on or after the job's creation, no execution started since then, and the job is free to run. Manual and failed executions count toward the schedule.
+
+**Run now** starts an enabled job immediately if it has no active run. The API returns the initial `RUNNING` execution while cleanup continues. During a run, the worker applies the enabled rules in position order.
+
+## Recording results
+
+1. The worker creates a `RuleExecution` and calls the file or directory cleanup handler. File rules delete matches that exceed the size or modification-age limit. Directory rules act when a match exceeds the size limit and either empty the directory or remove the oldest immediate entries.
+2. The handler returns target results. The worker saves one `RuleEvent` per result with `DELETED`, `SKIPPED`, `READ_FAILED`, or `DELETE_FAILED`. It submits separate SQLite batches of up to 100 results to the FIFO database queue and gives incoming requests a turn between batches.
+3. After each batch is saved, the worker sends the saved target events to Hono over IPC. Hono forwards them over Server-Sent Events. The browser refreshes run details and target results through the HTTP API.
+4. The worker sets the rule's finish time. A run becomes `COMPLETED` when all its rules finish. If a rule throws, the run becomes `FAILED`. Individual read and deletion failures are recorded as target outcomes.
 
 ```mermaid
-flowchart TD
-    operator[Operator] --> configure[Create or update cron job and cleanup rules]
-    configure --> validate[Validate schedule and rule configuration]
-    validate -->|valid| persist[Save configuration through Prisma]
-    validate -->|invalid| configError[Show validation errors]
-    persist --> sqlite[(SQLite database in cleanup worker)]
-
-    subgraph runtime[Scheduled cleanup runtime]
-        scheduler[Check enabled jobs at startup,<br/>every five minutes, and after job changes]
-        scheduler --> due{Latest scheduled time<br/>has no execution?}
-        due -->|Yes, and no check or run in progress| loadRules[Load job and enabled rules<br/>ordered by position]
-        loadRules -->|Job enabled| createRun[Create CronExecution<br/>state: RUNNING]
-        createRun --> nextRule{Another rule?}
-        nextRule -->|yes| createRuleRun[Create RuleExecution]
-        createRuleRun --> ruleType{Rule type}
-        ruleType -->|FILE| fileMatch[Discover matched files]
-        fileMatch --> filePolicy[Delete if size exceeds maxSizeMb<br/>or modification age exceeds maxAgeExpression]
-        ruleType -->|DIRECTORY| directoryConfig{Directory rule configured?}
-        directoryConfig -->|yes| directoryMatch[Discover matched directories]
-        directoryConfig -->|no| warn[Log a warning and skip the rule]
-        warn --> finishRule
-        directoryMatch --> directorySize{Directory size exceeds maxSizeMb?}
-        directorySize -->|yes| directoryAction{Directory action}
-        directorySize -->|no: SKIPPED| recordEvent
-        directoryAction -->|EMPTY| emptyDir[Empty matched directory]
-        directoryAction -->|DELETE_OLDEST| trimDir[Delete oldest immediate entries<br/>toward maxSizeMb]
-        filePolicy --> processTargets[Process matched targets]
-        emptyDir --> processTargets
-        trimDir --> processTargets
-        processTargets --> recordEvent[Record RuleEvent per target<br/>DELETED, SKIPPED, READ_FAILED, or DELETE_FAILED]
-        recordEvent --> finishRule[Finish RuleExecution]
-        finishRule --> nextRule
-        nextRule -->|no| completeRun[Set finishedAt and state: COMPLETED]
-        createRuleRun -->|Rule throws| failRun[Set finishedAt and state: FAILED]
-    end
-
-    sqlite --> scheduler
-    recordEvent --> sqlite
-    finishRule --> sqlite
-    completeRun --> sqlite
-    failRun --> sqlite
-
-    sqlite --> history[Read execution history and derive event counts]
-    history --> operator
-    sqlite --> sse[Hono streams saved progress over SSE]
-    sse --> operator
+flowchart LR
+    ui["Angular UI"] -->|"HTTP requests"| web["Hono server"]
+    web -->|"IPC commands"| worker["Cleanup worker"]
+    worker -->|"FIFO database operations"| sqlite[("SQLite")]
+    worker -->|"Match, inspect, and delete"| files["Filesystem"]
+    worker -->|"IPC responses and saved progress"| web
+    web -->|"HTTP responses and SSE"| ui
 ```
 
-Event totals such as processed, deleted, skipped, and failed targets are derived by counting `RuleEvent` records by outcome. Rule positions are compacted by application logic after rules are deleted or reordered. Deleting records with dependent execution history is prevented by the database's restrictive relations.
+The run details API groups all saved events for the run by outcome. The UI shows those totals separately from the paginated results for an individual rule.
+
+The cleanup rule service compacts rule positions during ordinary create, update, and delete operations. Reordering swaps two positions. SQLite prevents deletion while dependent records still reference a job or rule.
